@@ -42,7 +42,7 @@ export default function CompleteScreen() {
           color={p.accent}
           width={figW}
           height={figH}
-          density={2600}
+          density={1800}
           pose="flex"
           aura={140}
           sway={0.25}

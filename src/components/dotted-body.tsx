@@ -6,13 +6,12 @@ import {
   Points,
   RadialGradient,
   Rect,
-  useClock,
   vec,
 } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { useDerivedValue, useSharedValue, withSpring } from 'react-native-reanimated';
+import { useDerivedValue, useFrameCallback, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { BODY_HEIGHT, generateBodyPoints, MUSCLE_TAG, STRIDE, type MuscleTag, type Pose } from '@/lib/body-model';
 import type { BodyShape, Gender } from '@/store/types';
@@ -77,9 +76,12 @@ export function DottedBody({
     return out;
   }, [aura]);
 
-  const liveClock = useClock();
-  const stillClock = useSharedValue(0);
-  const clock = animated ? liveClock : stillClock;
+  // ~30 fps clock: smooth enough for a slow sway and half the work of 60 fps.
+  const clock = useSharedValue(0);
+  useFrameCallback((f) => {
+    'worklet';
+    if (f.timeSinceFirstFrame - clock.value >= 33) clock.value = f.timeSinceFirstFrame;
+  }, animated);
   const hotTag = highlight ? MUSCLE_TAG[highlight] : -1;
   const baseAngle = view === 'back' ? Math.PI : 0;
   const drag = useSharedValue(0);
@@ -198,26 +200,20 @@ export function DottedBody({
       <Points points={back} mode="points" color={`${color}66`} strokeWidth={dotSize * 0.85} strokeCap="round" />
       {/* Glow pass */}
       {!dimmed && (
-        <Points points={front} mode="points" color={`${color}88`} strokeWidth={dotSize * 3.2} strokeCap="round">
-          <BlurMask blur={dotSize * 2.2} style="normal" />
-        </Points>
+        <Points points={front} mode="points" color={`${color}30`} strokeWidth={dotSize * 3.4} strokeCap="round" />
       )}
       {/* Crisp front particles */}
       <Points points={front} mode="points" color={dimmed ? '#FFFFFF8C' : color} strokeWidth={dotSize} strokeCap="round" />
       {/* Highlighted muscle */}
       {dimmed && (
         <Group>
-          <Points points={hot} mode="points" color={`${color}99`} strokeWidth={dotSize * 2.6} strokeCap="round">
-            <BlurMask blur={dotSize * 1.6} style="normal" />
-          </Points>
+          <Points points={hot} mode="points" color={`${color}55`} strokeWidth={dotSize * 3} strokeCap="round" />
           <Points points={hot} mode="points" color={color} strokeWidth={dotSize * 1.4} strokeCap="round" />
         </Group>
       )}
       {/* Twinkling highlights */}
       {animated && (
-        <Points points={sparkle} mode="points" color="#FFFFFF" strokeWidth={dotSize * 1.5} strokeCap="round">
-          <BlurMask blur={1.2} style="solid" />
-        </Points>
+        <Points points={sparkle} mode="points" color="#FFFFFF" strokeWidth={dotSize * 1.6} strokeCap="round" />
       )}
     </Canvas>
   );

@@ -16,7 +16,7 @@ export function BodyAdjuster({ gender, shape, onChange }: { gender: Gender; shap
   const h = Math.min(height * 0.5, w * 1.5);
   return (
     <View style={styles.row}>
-      <DottedBody gender={gender} shape={shape} color={p.accent} width={w} height={h} density={2200} />
+      <DottedBody gender={gender} shape={shape} color={p.accent} width={w} height={h} density={1600} />
       <View style={styles.controls}>
         <Control icon="add" label="Size" onPress={() => onChange(nudge(shape, 'fat', 0.07))} />
         <Control icon="remove" label="" onPress={() => onChange(nudge(shape, 'fat', -0.07))} />
