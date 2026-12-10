@@ -1,8 +1,11 @@
 import {
+  Blur,
   BlurMask,
   Canvas,
   Group,
+  LinearGradient,
   Oval,
+  Paint,
   Points,
   RadialGradient,
   Rect,
@@ -127,6 +130,7 @@ export function DottedBody({
     const back: P[] = [];
     const sparkle: P[] = [];
     const hot: P[] = [];
+    const big: P[] = [];
     for (let i = 0; i < base.length; i += STRIDE) {
       const x = base[i] * breathe;
       const y = base[i + 1];
@@ -137,17 +141,20 @@ export function DottedBody({
       const persp = 3.2 / (3.2 - rz);
       const p = { x: cx + rx * scale * persp, y: groundY - y * scale };
       if (base[i + 4] === hotTag && rz >= -0.03) hot.push(p);
-      else if (rz >= -0.005) front.push(p);
-      else back.push(p);
+      else if (rz >= -0.005) {
+        front.push(p);
+        if (ph > 0.82) big.push(p);
+      } else back.push(p);
       if (Math.sin(t * 2.2 + ph * 7) > 0.985) sparkle.push(p);
     }
-    return { front, back, sparkle, hot };
+    return { front, back, sparkle, hot, big };
   });
 
   const front = useDerivedValue(() => projected.value.front);
   const back = useDerivedValue(() => projected.value.back);
   const sparkle = useDerivedValue(() => projected.value.sparkle);
   const hot = useDerivedValue(() => projected.value.hot);
+  const big = useDerivedValue(() => projected.value.big);
   const dimmed = hotTag >= 0;
 
   const auraProjected = useDerivedValue(() => {
@@ -164,59 +171,70 @@ export function DottedBody({
     return out;
   });
 
-  const dotSize = Math.max(1.1, Math.min(2.2, width / 140));
+  // Square particles, sized to the figure.
+  const dotSize = Math.max(1.1, Math.min(2.4, width / 130));
+  const particle = lighten(color, 0.78);
+  const fillAlpha = '8C';
+  const bodyMid = groundY - BODY_HEIGHT * 0.55 * scale;
 
   const canvas = (
     <Canvas style={{ width, height }}>
-      {/* Soft halo behind the figure */}
+      {/* Coloured haze behind the figure */}
       <Rect x={0} y={0} width={width} height={height}>
         <RadialGradient
-          c={vec(cx, height * 0.45)}
-          r={Math.min(width, height) * 0.5}
-          colors={[`${color}38`, `${color}10`, '#00000000']}
+          c={vec(cx, Math.min(bodyMid, height * 0.5))}
+          r={width * 0.5}
+          colors={[`${color}${dimmed ? '30' : '5C'}`, `${color}1A`, '#00000000']}
         />
       </Rect>
       {showFloor && (
         <Group>
-          <Oval
-            x={cx - width * 0.32}
-            y={groundY - height * 0.018}
-            width={width * 0.64}
-            height={height * 0.036}
-            color={`${color}AA`}>
-            <BlurMask blur={10} style="normal" />
+          {/* Horizon line of the glossy floor */}
+          <Rect x={0} y={groundY - height * 0.05} width={width} height={1.5}>
+            <LinearGradient start={vec(0, 0)} end={vec(width, 0)} colors={['#00000000', `${color}99`, '#00000000']} />
+          </Rect>
+          <Oval x={width * 0.05} y={groundY - height * 0.05} width={width * 0.9} height={height * 0.1} color={`${color}26`}>
+            <BlurMask blur={16} style="normal" />
           </Oval>
-          <Oval
-            x={cx - width * 0.16}
-            y={groundY - height * 0.008}
-            width={width * 0.32}
-            height={height * 0.016}
-            color="#FFFFFFAA">
-            <BlurMask blur={4} style="normal" />
+          <Oval x={cx - width * 0.3} y={groundY - height * 0.02} width={width * 0.6} height={height * 0.04} color={`${color}CC`}>
+            <BlurMask blur={12} style="normal" />
           </Oval>
+          {/* Reflection of the body in the floor */}
+          <Group transform={[{ translateY: groundY * 2 }, { scaleY: -1 }]} opacity={0.22}>
+            <Points points={front} mode="points" color={color} strokeWidth={dotSize * 3} strokeCap="round" />
+          </Group>
         </Group>
       )}
       {aura > 0 && (
-        <Points points={auraProjected} mode="points" color={`${color}99`} strokeWidth={dotSize * 0.9} strokeCap="round" />
+        <Points points={auraProjected} mode="points" color={`${color}99`} strokeWidth={dotSize} strokeCap="butt" />
       )}
-      {/* Back of the body, dimmer */}
-      <Points points={back} mode="points" color={dimmed && restColor ? restColor : `${color}A6`} strokeWidth={dotSize * 0.9} strokeCap="round" />
-      {/* Glow pass */}
+      {/* Bloom: the whole body blurred into a soft glow (one blur for the layer, not per dot) */}
+      <Group layer={<Paint><Blur blur={Math.max(6, width / 18)} /></Paint>}>
+        <Points points={front} mode="points" color={dimmed ? `${color}22` : color} strokeWidth={dotSize * 5} strokeCap="round" />
+      </Group>
+      {/* Solid glowing body underneath the particles */}
       {!dimmed && (
-        <Points points={front} mode="points" color={`${color}30`} strokeWidth={dotSize * 3.4} strokeCap="round" />
+        <Group>
+          <Points points={back} mode="points" color={`${color}${fillAlpha}`} strokeWidth={dotSize * 3.6} strokeCap="round" />
+          <Points points={front} mode="points" color={`${color}${fillAlpha}`} strokeWidth={dotSize * 3.6} strokeCap="round" />
+        </Group>
       )}
-      {/* Crisp front particles */}
-      <Points points={front} mode="points" color={dimmed ? (restColor ?? '#FFFFFF8C') : color} strokeWidth={dotSize} strokeCap="round" />
+      {/* Square particles */}
+      <Points points={front} mode="points" color={dimmed ? (restColor ?? '#FFFFFF8C') : particle} strokeWidth={dotSize * 0.95} strokeCap="butt" />
+      {!dimmed && <Points points={big} mode="points" color="#FFFFFF" strokeWidth={dotSize * 1.5} strokeCap="butt" />}
       {/* Highlighted muscle */}
       {dimmed && (
         <Group>
-          <Points points={hot} mode="points" color={`${color}55`} strokeWidth={dotSize * 3} strokeCap="round" />
-          <Points points={hot} mode="points" color={color} strokeWidth={dotSize * 1.4} strokeCap="round" />
+          <Group layer={<Paint><Blur blur={Math.max(4, width / 30)} /></Paint>}>
+            <Points points={hot} mode="points" color={color} strokeWidth={dotSize * 4} strokeCap="round" />
+          </Group>
+          <Points points={hot} mode="points" color={color} strokeWidth={dotSize * 3} strokeCap="round" />
+          <Points points={hot} mode="points" color={lighten(color, 0.7)} strokeWidth={dotSize * 1.3} strokeCap="butt" />
         </Group>
       )}
       {/* Twinkling highlights */}
       {animated && (
-        <Points points={sparkle} mode="points" color="#FFFFFF" strokeWidth={dotSize * 1.6} strokeCap="round" />
+        <Points points={sparkle} mode="points" color="#FFFFFF" strokeWidth={dotSize * 2.2} strokeCap="butt" />
       )}
     </Canvas>
   );
@@ -231,3 +249,10 @@ export function DottedBody({
 const styles = StyleSheet.create({
   wrap: { overflow: 'hidden' },
 });
+
+/** Mix a #RRGGBB colour toward white. */
+function lighten(hex: string, amount: number) {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  const ch = (v: number) => Math.round(v + (255 - v) * amount).toString(16).padStart(2, '0');
+  return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
+}

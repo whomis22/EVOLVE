@@ -79,5 +79,64 @@ export function MuscleGrid({ onSelect }: { onSelect: (tile: MuscleTile) => void 
 }
 
 const styles = StyleSheet.create({
+  map: { flexDirection: 'row', gap: Spacing.md, backgroundColor: '#0B0B0D', borderRadius: 24, borderWidth: 1, paddingVertical: Spacing.md },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: Spacing.lg },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, rowGap: Spacing.xl },
 });
+
+/**
+ * Body map: one large front and back dotted figure with the selected muscle lit,
+ * and a row of muscle chips to switch between groups.
+ */
+export function MuscleMap({ value, onChange }: { value: MuscleTile; onChange: (tile: MuscleTile) => void }) {
+  const p = usePalette();
+  const { state } = useStore();
+  const { width } = useWindowDimensions();
+  const W = Math.min(width, MaxContentWidth) - Spacing.xl * 2;
+  const fw = (W - Spacing.md) / 2;
+  return (
+    <View>
+      <View style={[styles.map, { borderColor: p.border }]}>
+        {(['front', 'back'] as const).map((side) => (
+          <View key={side} style={{ alignItems: 'center' }}>
+            <DottedBody
+              gender={state.profile.gender}
+              shape={ATHLETIC}
+              color={p.accent}
+              width={fw}
+              height={fw * 2}
+              density={2600}
+              highlight={value.tag}
+              view={side}
+              interactive={false}
+              animated={false}
+              sway={0}
+              floor={false}
+              restColor="#FFFFFF38"
+            />
+            <Txt variant="caption" color="muted">{side === 'front' ? 'FRONT' : 'BACK'}</Txt>
+          </View>
+        ))}
+      </View>
+      <View style={styles.chips}>
+        {MUSCLE_TILES.map((t) => {
+          const on = t.tag === value.tag;
+          return (
+            <Pressable
+              key={t.tag}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              onPress={() => {
+                tap();
+                onChange(t);
+              }}
+              style={[styles.chip, { borderColor: on ? p.accent : p.border, backgroundColor: on ? p.accent : 'transparent' }]}>
+              <Txt variant="label" style={{ color: on ? '#000' : p.text }}>{t.label}</Txt>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
