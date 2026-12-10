@@ -7,7 +7,7 @@ import { APP_NAME } from '@/components/brand';
 import { DottedBody } from '@/components/dotted-body';
 import { Button, Txt } from '@/components/ui';
 import { Accents, MaxContentWidth, Spacing } from '@/constants/theme';
-import { currentShapeFrom } from '@/lib/body';
+import { ATHLETIC } from '@/lib/body';
 import { useStore } from '@/store/store';
 
 export default function Welcome() {
@@ -29,8 +29,8 @@ export default function Welcome() {
       </Animated.View>
 
       <Animated.View entering={FadeIn.duration(1200).delay(200)} style={styles.figs}>
-        <DottedBody gender="female" shape={currentShapeFrom('female', null, null)} color={Accents.pink.accent} width={figW} height={figH} density={1200} />
-        <DottedBody gender="male" shape={currentShapeFrom('male', null, null)} color={Accents.blue.accent} width={figW} height={figH} density={1200} sway={0.3} />
+        <DottedBody gender="female" shape={ATHLETIC} color={Accents.pink.accent} width={figW} height={figH} density={3600} sway={0.12} />
+        <DottedBody gender="male" shape={ATHLETIC} color={Accents.blue.accent} width={figW} height={figH} density={3600} sway={0.12} />
       </Animated.View>
 
       <Animated.View entering={FadeInUp.delay(500)} style={styles.bottom}>

@@ -71,10 +71,10 @@ function buildParts(gender: Gender, shape: BodyShape, pose: Pose): Part[] {
 
   // Torso: shoulders -> waist -> hips
   const shoulderRx = (female ? 0.155 : 0.185) + m * (female ? 0.035 : 0.065) + f * 0.025;
-  const chestRz = (female ? 0.095 : 0.105) + f * 0.035 + m * 0.025;
-  const waistRx = (female ? 0.11 : 0.13) + f * 0.085 + m * 0.012;
-  const waistRz = (female ? 0.08 : 0.09) + f * 0.075;
-  const hipRx = (female ? 0.165 : 0.145) + f * 0.085 + m * 0.02;
+  const chestRz = (female ? 0.09 : 0.1) + f * 0.035 + m * 0.025;
+  const waistRx = (female ? 0.095 : 0.112) + f * 0.085 + m * 0.008;
+  const waistRz = (female ? 0.072 : 0.082) + f * 0.075;
+  const hipRx = (female ? 0.155 : 0.135) + f * 0.085 + m * 0.02;
   const hipRz = (female ? 0.105 : 0.1) + f * 0.055;
 
   as('torso');
@@ -99,8 +99,17 @@ function buildParts(gender: Gender, shape: BodyShape, pose: Pose): Part[] {
   }
   // Abs hint for muscular builds
   as('abs');
-  ell([0, 1.12, waistRz * 0.82], [0.065, 0.12, 0.018]);
-  if (m > 0.55) ell([0, 1.16, waistRz * 0.85], [0.06, 0.1, 0.02 + (m - 0.55) * 0.05]);
+  if (m < 0.35 || f > 0.55) {
+    ell([0, 1.12, waistRz * 0.82], [0.065, 0.12, 0.018]);
+  } else {
+    // Six-pack: three rows of paired blocks down the front of the stomach.
+    const d = 0.012 + m * 0.012;
+    for (const [y, z] of [[1.21, 0.9], [1.14, 0.95], [1.07, 0.97]] as const) {
+      for (const side of [-1, 1]) ell([side * 0.03, y, waistRz * z + d * 0.5], [0.027, 0.03, d]);
+    }
+    // Obliques / V-line
+    for (const side of [-1, 1]) ell([side * (waistRx * 0.82), 1.06, waistRz * 0.45], [0.02, 0.07, 0.02]);
+  }
 
   // Glutes
   as('glute');
@@ -112,14 +121,18 @@ function buildParts(gender: Gender, shape: BodyShape, pose: Pose): Part[] {
   for (const side of [-1, 1]) {
     const hx = side * (hipRx * 0.55);
     as('thigh');
-    const thighR = (female ? 0.083 : 0.08) + f * 0.05 + m * 0.03;
-    tube([hx, 0.88, 0], [side * 0.085, 0.49, 0.005], [thighR, thighR * 1.05], [0.055 + f * 0.012, 0.058]);
+    const thighR = (female ? 0.078 : 0.074) + f * 0.05 + m * 0.022;
+    tube([hx, 0.88, 0], [side * 0.085, 0.49, 0.005], [thighR, thighR * 1.05], [0.052 + f * 0.012, 0.055]);
+    // Quad sweep on the front of the thigh
+    if (m > 0.3) ell([side * 0.098, 0.68, thighR * 0.55], [thighR * 0.62, 0.15, thighR * 0.45 + m * 0.01]);
     // Knee
     as('knee');
     ell([side * 0.085, 0.48, 0.012], [0.054, 0.05, 0.055]);
     as('calf');
     const calfR = 0.05 + f * 0.018 + m * 0.018;
     tube([side * 0.085, 0.47, 0.0], [side * 0.08, 0.09, -0.005], [calfR * 0.95, calfR * 1.1], [0.031, 0.034]);
+    // Calf muscle at the back
+    if (m > 0.3) ell([side * 0.085, 0.36, -calfR * 0.45], [calfR * 0.8, 0.075, calfR * 0.7]);
     // Foot
     as('foot');
     tube([side * 0.08, 0.055, -0.02], [side * 0.09, 0.03, 0.13], [0.034, 0.03], [0.036, 0.018]);
@@ -128,16 +141,23 @@ function buildParts(gender: Gender, shape: BodyShape, pose: Pose): Part[] {
   // Arms
   for (const side of [-1, 1]) {
     const sx = side * (shoulderRx - 0.015);
-    const upperR = 0.042 + f * 0.024 + m * (female ? 0.018 : 0.03);
-    const foreR = 0.035 + f * 0.012 + m * 0.012;
+    const upperR = 0.038 + f * 0.022 + m * (female ? 0.014 : 0.026);
+    const foreR = 0.032 + f * 0.01 + m * 0.012;
     // Deltoid
     as('delt');
     ell([sx, 1.4, 0], [0.055 + m * 0.025, 0.055 + m * 0.02, 0.055 + m * 0.02]);
     if (pose === 'stand') {
-      const elbow: V3 = [sx + side * 0.065, 1.13, -0.01];
-      const wrist: V3 = [sx + side * 0.1, 0.87, 0.03];
+      // Arms angled slightly away from the body so they read clearly.
+      const elbow: V3 = [sx + side * 0.1, 1.12, -0.01];
+      const wrist: V3 = [sx + side * 0.155, 0.87, 0.03];
       as('upperArm');
       tube([sx, 1.4, 0], elbow, [upperR, upperR], [upperR * 0.8, upperR * 0.8]);
+      if (m > 0.3) {
+        as('bicep');
+        ell([sx + side * 0.05, 1.27, upperR * 0.45], [upperR * 0.75, 0.065, upperR * 0.6 + m * 0.008]);
+        as('upperArm');
+        ell([sx + side * 0.055, 1.28, -upperR * 0.45], [upperR * 0.75, 0.07, upperR * 0.6]);
+      }
       as('forearm');
       tube(elbow, wrist, [foreR, foreR], [foreR * 0.72, foreR * 0.65]);
       as('hand');
@@ -227,7 +247,9 @@ export function generateBodyPoints(
 ): number[] {
   const rnd = mulberry32(seed);
   const parts = buildParts(gender, shape, pose);
-  const areas = parts.map(area);
+  // Muscle parts get extra dots so they glow brighter and read as definition.
+  const BOOST: Partial<Record<Role, number>> = { chest: 1.5, abs: 1.8, bicep: 1.6, delt: 1.5, glute: 1.3, head: 1.3, forearm: 1.2, hand: 1.3 };
+  const areas = parts.map((p) => area(p) * (BOOST[p.role] ?? 1));
   const total = areas.reduce((s, a) => s + a, 0);
   const out: number[] = [];
 
