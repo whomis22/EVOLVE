@@ -55,3 +55,20 @@ export function useReminderSync() {
     })();
   }, [status, notifications, workoutReminders, reminderHour, days]);
 }
+
+/**
+ * After a free trial starts: remind the person two days before it ends so they
+ * are never charged by surprise. Call this only once the trial purchase succeeds.
+ */
+export async function scheduleTrialReminder(trialEnds: Date) {
+  if (Platform.OS === 'web' || !(await requestReminderPermission())) return;
+  const when = new Date(trialEnds.getTime() - 2 * 24 * 60 * 60 * 1000);
+  if (when.getTime() <= Date.now()) return;
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: `Your ${APP_NAME} PLUS trial ends in 2 days`,
+      body: 'Keep going, or cancel any time in your Apple ID settings before it ends.',
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when },
+  });
+}
