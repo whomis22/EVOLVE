@@ -1,6 +1,6 @@
 import { Canvas, Fill, ImageShader, Shader, Skia, type SkImage } from '@shopify/react-native-skia';
 import { CameraView, type CameraType } from 'expo-camera';
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 /**
@@ -72,11 +72,17 @@ export const DottedCamera = forwardRef<DottedCameraHandle, Props>(function Dotte
   const [ready, setReady] = useState(false);
   const frozen = useRef(false);
   const gotFirst = useRef(false);
-  const running = useRef(true);
+  const hasFrame = useRef(false);
+  // The parent passes new callback functions on every render; keep the latest in
+  // refs so the capture loop is started once and never duplicated.
+  const onErrorRef = useRef(onError);
+  const onFirstFrameRef = useRef(onFirstFrame);
+  onErrorRef.current = onError;
+  onFirstFrameRef.current = onFirstFrame;
 
   useImperativeHandle(ref, () => ({
     freeze: () => {
-      if (!frame) return false;
+      if (!hasFrame.current) return false;
       frozen.current = true;
       return true;
     },
@@ -85,54 +91,54 @@ export const DottedCamera = forwardRef<DottedCameraHandle, Props>(function Dotte
     },
   }));
 
-  const grab = useCallback(async () => {
-    while (running.current) {
-      if (!camera.current || frozen.current) {
-        await new Promise((r) => setTimeout(r, 120));
-        continue;
-      }
-      try {
-        const pic = await camera.current.takePictureAsync({
-          quality: 0.15,
-          base64: true,
-          skipProcessing: true,
-          shutterSound: false,
-          fastMode: true,
-          scale: 0.2,
-        } as Parameters<CameraView['takePictureAsync']>[0]);
-        if (!running.current || frozen.current) continue;
-        // Never keep the photo: only the decoded low-res frame is drawn.
-        const b64 = pic?.base64?.replace(/^data:image\/\w+;base64,/, '');
-        if (b64) {
-          const img = Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(b64));
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    (async () => {
+      let failures = 0;
+      while (alive) {
+        if (!camera.current || frozen.current) {
+          await sleep(150);
+          continue;
+        }
+        try {
+          // Only one capture is ever in flight: iOS rejects overlapping captures.
+          const pic = await camera.current.takePictureAsync({
+            quality: 0.2,
+            base64: true,
+            shutterSound: false,
+            scale: 0.25,
+          } as Parameters<CameraView['takePictureAsync']>[0]);
+          if (!alive || frozen.current) continue;
+          // Never keep the photo: only the decoded low-res frame is drawn.
+          const b64 = pic?.base64?.replace(/^data:image\/\w+;base64,/, '');
+          const img = b64 ? Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(b64)) : null;
           if (img) {
+            failures = 0;
+            hasFrame.current = true;
             setFrame((prev) => {
-              // Free the previous frame's GPU memory right away.
-              if (prev && prev !== img) setTimeout(() => prev.dispose(), 0);
+              // Free the old frame once the new one has been drawn.
+              if (prev && prev !== img) setTimeout(() => prev.dispose(), 400);
               return img;
             });
             if (!gotFirst.current) {
               gotFirst.current = true;
-              onFirstFrame?.();
+              onFirstFrameRef.current?.();
             }
           }
+          await sleep(140);
+        } catch (e) {
+          failures += 1;
+          if (failures === 3) onErrorRef.current?.(e instanceof Error ? e.message : String(e));
+          await sleep(Math.min(2000, 300 * failures));
         }
-        // Cap at ~6 frames a second to keep memory and heat down.
-        await new Promise((r) => setTimeout(r, 120));
-      } catch (e) {
-        onError?.(e instanceof Error ? e.message : String(e));
-        await new Promise((r) => setTimeout(r, 600));
       }
-    }
-  }, [onError, onFirstFrame]);
-
-  useEffect(() => {
-    running.current = true;
-    if (ready) grab();
+    })();
     return () => {
-      running.current = false;
+      alive = false;
     };
-  }, [ready, grab]);
+  }, [ready]);
 
   const mirror = facing === 'front';
 
