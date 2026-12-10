@@ -74,7 +74,7 @@ export default function HomeScreen() {
             <Row gap={6}>
               <Ionicons name="scan" size={14} color={p.textSecondary} />
               <Txt variant="caption" color="secondary">
-                {profile.scanned ? 'Drag to rotate · Rescan body' : 'Drag to rotate · Scan your body'}
+                {profile.scanned ? 'Rescan body' : 'Scan your body'}
               </Txt>
             </Row>
           </Pressable>
