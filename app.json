@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "EVOLVE",
+    "name": "EVOLVED",
     "slug": "evolve",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -12,7 +12,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "app.evolve.fitness",
       "infoPlist": {
-        "NSCameraUsageDescription": "EVOLVE uses your camera to show you as a glowing dotted figure. Photos are never saved or uploaded.",
+        "NSCameraUsageDescription": "EVOLVED uses your camera to show you as a glowing dotted figure. Photos are never saved or uploaded.",
         "NSPhotoLibraryUsageDescription": "Choose a profile picture."
       },
       "usesAppleSignIn": true
@@ -47,7 +47,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "EVOLVE uses your camera to show you as a glowing dotted figure. Photos are never saved or uploaded.",
+          "cameraPermission": "EVOLVED uses your camera to show you as a glowing dotted figure. Photos are never saved or uploaded.",
           "recordAudioAndroid": false
         }
       ],

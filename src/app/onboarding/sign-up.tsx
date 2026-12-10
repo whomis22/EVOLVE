@@ -60,7 +60,7 @@ export default function SignUp() {
     <OnboardingShell
       step={1}
       title="Create Account"
-      subtitle="Join EVOLVE today"
+      subtitle="Join EVOLVED today"
       cta="Create Account"
       disabled={!valid}
       onNext={() => save(name, email, appleUserId)}>

@@ -7,7 +7,7 @@ import { Type } from '@/constants/theme';
 import { usePalette } from '@/hooks/use-palette';
 import { tap, type IconName } from './ui';
 
-export const APP_NAME = 'EVOLVE';
+export const APP_NAME = 'EVOLVED';
 
 export function Logo({ size = 22, tagline }: { size?: number; tagline?: boolean }) {
   const p = usePalette();

@@ -13,6 +13,6 @@ export function nextPlannedDay(plans: Record<number, unknown>, from = weekdayInd
 
 export const PLAN_LABEL = {
   free: 'Free',
-  'plus-monthly': 'EVOLVE Plus · Monthly',
-  'plus-annual': 'EVOLVE Plus · Annual',
+  'plus-monthly': 'EVOLVED Plus · Monthly',
+  'plus-annual': 'EVOLVED Plus · Annual',
 } as const;
