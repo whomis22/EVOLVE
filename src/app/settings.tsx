@@ -73,7 +73,7 @@ export default function SettingsScreen() {
                 <Txt variant="label">Apple Health</Txt>
                 <Txt variant="caption" color="secondary">
                   {Platform.OS === 'ios'
-                    ? 'Syncing with Apple Health needs the EVOLVE iPhone build. Until then, everything you see is entered by you.'
+                    ? 'Syncing with Apple Health needs the EVOLVED iPhone build. Until then, everything you see is entered by you.'
                     : 'Apple Health is only available on iPhone.'}
                 </Txt>
               </View>

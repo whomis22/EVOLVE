@@ -64,7 +64,7 @@ export default function ScanScreen() {
         </View>
         <Txt variant="title" align="center" style={{ marginTop: Spacing.xl }}>See yourself in dots</Txt>
         <Txt variant="body" color="secondary" align="center" style={{ marginTop: Spacing.sm }}>
-          EVOLVE uses your camera to show you as a glowing dotted figure. Photos are never saved or uploaded.
+          EVOLVED uses your camera to show you as a glowing dotted figure. Photos are never saved or uploaded.
         </Txt>
         {permission.canAskAgain ? (
           <Button title="Allow camera" onPress={requestPermission} style={{ marginTop: Spacing.xxl, alignSelf: 'stretch' }} />
