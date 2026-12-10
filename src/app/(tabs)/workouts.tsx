@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ExerciseThumb } from '@/components/exercise-thumb';
 import { hasVideo } from '@/components/exercise-video';
-import { MUSCLE_TILES, MuscleMap, tileMatches, type MuscleTile } from '@/components/muscle-grid';
+import { MuscleGrid, tileMatches, type MuscleTile } from '@/components/muscle-grid';
 import {
   Card,
   EmptyState,
@@ -212,14 +212,25 @@ function ProgramsTab() {
 }
 
 function MuscleTab() {
-  const [tile, setTile] = useState<MuscleTile>(MUSCLE_TILES[0]);
+  const [tile, setTile] = useState<MuscleTile | null>(null);
+  const p = usePalette();
+  if (!tile) {
+    return (
+      <View>
+        <SectionTitle title="Muscle Groups" />
+        <MuscleGrid onSelect={setTile} />
+        <LibraryByMuscle />
+      </View>
+    );
+  }
   const list = EXERCISES.filter((e) => tileMatches(tile, e));
   const workoutsFor = TEMPLATE_WORKOUTS.filter((w) => w.exerciseIds.some((id) => list.some((e) => e.id === id)));
   return (
     <View>
-      <SectionTitle title="Muscle Groups" />
-      <MuscleMap value={tile} onChange={setTile} />
       <Row style={{ marginTop: Spacing.xl, marginBottom: Spacing.md }}>
+        <Pressable onPress={() => setTile(null)} hitSlop={8} accessibilityLabel="Back to muscle groups">
+          <Ionicons name="arrow-back" size={20} color={p.text} />
+        </Pressable>
         <Txt variant="heading">{tile.label}</Txt>
         <Txt variant="caption" color="secondary">{`${list.length} exercises`}</Txt>
       </Row>
@@ -246,7 +257,6 @@ function MuscleTab() {
           ))}
         </View>
       )}
-      <LibraryByMuscle />
     </View>
   );
 }
