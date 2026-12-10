@@ -11,7 +11,6 @@ import {
   EmptyState,
   FadeIn,
   Field,
-  IconButton,
   Row,
   Screen,
   ScreenHeader,
@@ -34,30 +33,14 @@ const planMinutes = (plan: DayPlan) =>
   plan.exercises.reduce((s, e) => s + (exerciseById(e.exerciseId)?.minutes ?? 5) * (e.sets / 3), 0);
 
 export default function WorkoutsScreen() {
-  const [tab, setTab] = useState<Tab>('yours');
-  const [searching, setSearching] = useState(false);
+  const [tab, setTab] = useState<Tab>('all');
   const [query, setQuery] = useState('');
 
   return (
     <Screen tabs>
-      <ScreenHeader
-        title="Workouts"
-        right={
-          <IconButton
-            name={searching ? 'close' : 'search'}
-            plain
-            label="Search"
-            onPress={() => {
-              setSearching((s) => !s);
-              setQuery('');
-            }}
-          />
-        }
-      />
-      {searching ? (
-        <Field icon="search" placeholder="Search exercises and workouts" value={query} onChangeText={setQuery} autoFocus style={{ marginBottom: Spacing.lg }} />
-      ) : null}
-      {searching && query.trim() ? (
+      <ScreenHeader title="Workouts" />
+      <Field icon="search" placeholder="Search for exercises" value={query} onChangeText={setQuery} style={{ marginBottom: Spacing.lg }} returnKeyType="search" />
+      {query.trim() ? (
         <SearchResults query={query.trim().toLowerCase()} />
       ) : (
         <>
@@ -72,7 +55,7 @@ export default function WorkoutsScreen() {
             ]}
           />
           <FadeIn key={tab}>
-            {tab === 'all' && <AllTab />}
+            {tab === 'all' && <MuscleTab />}
             {tab === 'yours' && <YoursTab onSeeAll={() => setTab('all')} />}
             {tab === 'programs' && <ProgramsTab />}
             {tab === 'exercises' && <ExercisesTab />}
@@ -178,7 +161,7 @@ function DifficultyDots({ level }: { level: Difficulty }) {
   );
 }
 
-function AllTab() {
+function LibraryByMuscle() {
   return (
     <View>
       {MUSCLE_GROUPS.map((m) => {
@@ -228,7 +211,7 @@ function ProgramsTab() {
   );
 }
 
-function ExercisesTab() {
+function MuscleTab() {
   const [tile, setTile] = useState<MuscleTile | null>(null);
   const p = usePalette();
   if (!tile) {
@@ -236,12 +219,7 @@ function ExercisesTab() {
       <View>
         <SectionTitle title="Muscle Groups" />
         <MuscleGrid onSelect={setTile} />
-        <SectionTitle title="All Exercises" />
-        <View style={{ gap: Spacing.sm }}>
-          {EXERCISES.map((e) => (
-            <ExerciseRow key={e.id} id={e.id} />
-          ))}
-        </View>
+        <LibraryByMuscle />
       </View>
     );
   }
@@ -279,6 +257,21 @@ function ExercisesTab() {
           ))}
         </View>
       )}
+    </View>
+  );
+}
+
+function ExercisesTab() {
+  const [muscle, setMuscle] = useState<(typeof MUSCLE_GROUPS)[number] | 'all'>('all');
+  const list = EXERCISES.filter((e) => muscle === 'all' || e.muscle === muscle);
+  return (
+    <View>
+      <Chips value={muscle} onChange={setMuscle} options={['all', ...MUSCLE_GROUPS] as const} label={(v) => (v === 'all' ? 'All' : v)} />
+      <View style={{ gap: Spacing.sm }}>
+        {list.map((e) => (
+          <ExerciseRow key={e.id} id={e.id} />
+        ))}
+      </View>
     </View>
   );
 }
