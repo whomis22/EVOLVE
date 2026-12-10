@@ -63,11 +63,11 @@ export default function HomeScreen() {
           </View>
         </Row>
         <Row gap={0} style={{ alignItems: 'center', marginTop: Spacing.sm }}>
-          <DottedBody gender={profile.gender} shape={current} color={p.accent} width={figW} height={figH} density={1500} />
+          <DottedBody gender={profile.gender} shape={current} color={p.accent} width={figW} height={figH} density={1200} />
           <View style={styles.arrow}>
             <Ionicons name="arrow-forward" size={22} color={p.accent} />
           </View>
-          <DottedBody gender={profile.gender} shape={dream} color={p.accent} width={figW} height={figH} density={1500} sway={0.3} />
+          <DottedBody gender={profile.gender} shape={dream} color={p.accent} width={figW} height={figH} density={1200} sway={0.3} />
         </Row>
         <Row style={{ justifyContent: 'center', marginTop: Spacing.xs }}>
           <Pressable onPress={() => router.push('/scan')} hitSlop={8}>

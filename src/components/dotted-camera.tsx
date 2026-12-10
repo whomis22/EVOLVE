@@ -98,20 +98,27 @@ export const DottedCamera = forwardRef<DottedCameraHandle, Props>(function Dotte
           skipProcessing: true,
           shutterSound: false,
           fastMode: true,
-          scale: 0.25,
+          scale: 0.2,
         } as Parameters<CameraView['takePictureAsync']>[0]);
         if (!running.current || frozen.current) continue;
+        // Never keep the photo: only the decoded low-res frame is drawn.
         const b64 = pic?.base64?.replace(/^data:image\/\w+;base64,/, '');
         if (b64) {
           const img = Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(b64));
           if (img) {
-            setFrame(img);
+            setFrame((prev) => {
+              // Free the previous frame's GPU memory right away.
+              if (prev && prev !== img) setTimeout(() => prev.dispose(), 0);
+              return img;
+            });
             if (!gotFirst.current) {
               gotFirst.current = true;
               onFirstFrame?.();
             }
           }
         }
+        // Cap at ~6 frames a second to keep memory and heat down.
+        await new Promise((r) => setTimeout(r, 120));
       } catch (e) {
         onError?.(e instanceof Error ? e.message : String(e));
         await new Promise((r) => setTimeout(r, 600));

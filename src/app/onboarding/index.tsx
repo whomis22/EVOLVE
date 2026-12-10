@@ -29,8 +29,8 @@ export default function Welcome() {
       </Animated.View>
 
       <Animated.View entering={FadeIn.duration(1200).delay(200)} style={styles.figs}>
-        <DottedBody gender="female" shape={currentShapeFrom('female', null, null)} color={Accents.pink.accent} width={figW} height={figH} density={1500} />
-        <DottedBody gender="male" shape={currentShapeFrom('male', null, null)} color={Accents.blue.accent} width={figW} height={figH} density={1500} sway={0.3} />
+        <DottedBody gender="female" shape={currentShapeFrom('female', null, null)} color={Accents.pink.accent} width={figW} height={figH} density={1200} />
+        <DottedBody gender="male" shape={currentShapeFrom('male', null, null)} color={Accents.blue.accent} width={figW} height={figH} density={1200} sway={0.3} />
       </Animated.View>
 
       <Animated.View entering={FadeInUp.delay(500)} style={styles.bottom}>
