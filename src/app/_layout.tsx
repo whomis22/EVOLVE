@@ -7,12 +7,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ErrorState, LoadingState } from '@/components/ui';
 import { usePalette } from '@/hooks/use-palette';
+import { useReminderSync } from '@/lib/reminders';
 import { StoreProvider, useStore } from '@/store/store';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
   const { state, status, error, retry } = useStore();
+  useReminderSync();
   const p = usePalette();
   const pathname = usePathname();
   const { next } = useGlobalSearchParams<{ next?: string }>();

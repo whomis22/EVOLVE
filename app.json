@@ -8,7 +8,7 @@
     "scheme": "evolve",
     "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "supportsTablet": false,
       "bundleIdentifier": "app.evolve.fitness",
       "infoPlist": {
@@ -41,24 +41,28 @@
         {
           "backgroundColor": "#000000",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 110
         }
       ],
       [
         "expo-camera",
         {
           "cameraPermission": "EVOLVED uses your camera to show you as a glowing dotted figure. Photos are never saved or uploaded.",
-          "recordAudioAndroid": false
+          "recordAudioAndroid": false,
+          "microphonePermission": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a profile picture."
+          "photosPermission": "Choose a profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ],
       "expo-video",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,

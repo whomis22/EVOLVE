@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { APP_NAME } from '@/components/brand';
 import { Button, Card, FadeIn, Row, Screen, ScreenHeader, Txt, tap } from '@/components/ui';
+import { PRIVACY_URL, TERMS_URL } from '@/constants/legal';
 import { Radius, Spacing } from '@/constants/theme';
 import { usePalette } from '@/hooks/use-palette';
 import { PLAN_LABEL } from '@/lib/plan';
@@ -67,6 +68,21 @@ export default function SubscriptionScreen() {
           {`Current plan: ${PLAN_LABEL[current]}`}
         </Txt>
         <Button title={current === 'free' ? 'Upgrade Now' : 'Change plan'} onPress={() => setNotice(true)} style={{ marginTop: Spacing.md }} />
+        <Pressable accessibilityRole="button" onPress={() => setNotice(true)} style={{ alignSelf: 'center', padding: Spacing.md }}>
+          <Txt variant="label" color="secondary">Restore Purchases</Txt>
+        </Pressable>
+        <Txt variant="caption" color="muted" align="center">
+          {`Billed ${PLANS.find((x) => x.id === choice)!.price} ${choice === 'plus-annual' ? 'per year' : 'per month'}. Renews automatically unless cancelled at least 24 hours before the end of the period. Manage or cancel any time in your Apple ID settings.`}
+        </Txt>
+        <Row style={{ justifyContent: 'center', marginTop: Spacing.sm }}>
+          <Pressable accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)} hitSlop={8}>
+            <Txt variant="caption" color="secondary" style={{ textDecorationLine: 'underline' }}>Terms of Use</Txt>
+          </Pressable>
+          <Txt variant="caption" color="muted">·</Txt>
+          <Pressable accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)} hitSlop={8}>
+            <Txt variant="caption" color="secondary" style={{ textDecorationLine: 'underline' }}>Privacy Policy</Txt>
+          </Pressable>
+        </Row>
         {notice && (
           <Card style={{ marginTop: Spacing.md }}>
             <Txt variant="caption" color="secondary">
