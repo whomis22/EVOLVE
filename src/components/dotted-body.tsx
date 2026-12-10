@@ -197,7 +197,7 @@ export function DottedBody({
         <Points points={auraProjected} mode="points" color={`${color}99`} strokeWidth={dotSize * 0.9} strokeCap="round" />
       )}
       {/* Back of the body, dimmer */}
-      <Points points={back} mode="points" color={`${color}66`} strokeWidth={dotSize * 0.85} strokeCap="round" />
+      <Points points={back} mode="points" color={`${color}A6`} strokeWidth={dotSize * 0.9} strokeCap="round" />
       {/* Glow pass */}
       {!dimmed && (
         <Points points={front} mode="points" color={`${color}30`} strokeWidth={dotSize * 3.4} strokeCap="round" />

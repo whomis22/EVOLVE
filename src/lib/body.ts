@@ -23,6 +23,9 @@ const GOAL_MUSCLE: Record<FitnessGoal, number> = {
   'maintain-weight': 0.42,
 };
 
+/** Lean, toned look used for showcase figures (welcome, theme picker, muscle grid). */
+export const ATHLETIC: BodyShape = { fat: 0.15, muscle: 0.62 };
+
 export function currentShapeFrom(
   gender: Gender,
   heightCm: number | null,

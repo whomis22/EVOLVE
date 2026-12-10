@@ -4,7 +4,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import type { Exercise } from '@/data/exercises';
 import { usePalette } from '@/hooks/use-palette';
 import type { MuscleTag } from '@/lib/body-model';
-import { currentShapeFrom } from '@/lib/body';
+import { ATHLETIC } from '@/lib/body';
 import { useStore } from '@/store/store';
 import { DottedBody } from './dotted-body';
 import { Txt, tap } from './ui';
@@ -42,7 +42,7 @@ export function MuscleGrid({ onSelect }: { onSelect: (tile: MuscleTile) => void 
   const { state } = useStore();
   const { width } = useWindowDimensions();
   const gender = state.profile.gender;
-  const shape = { ...currentShapeFrom(gender, null, null), muscle: 0.5 };
+  const shape = ATHLETIC;
   const w = (Math.min(width, MaxContentWidth) - Spacing.xl * 2 - Spacing.md * 2) / 3;
   return (
     <View style={styles.grid}>
