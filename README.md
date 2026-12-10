@@ -1,56 +1,40 @@
-# Welcome to your Expo app 👋
+# EVOLVE
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+See what you can become. A social fitness app built around a glowing, dotted 3D figure of your body.
 
-## Get started
+Built with Expo (SDK 58), Expo Router, React Native Skia and Reanimated.
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run it
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+- **Web:** press `w`. Everything works except the camera, which needs a phone.
+- **Phone:** the live dotted camera, haptics and (later) Apple Health need a development build:
+  `npx expo run:ios` on a Mac, or `npx eas-cli@latest build --profile development`.
 
-### Other setup steps
+## What's in the app
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+| Area | Where |
+| --- | --- |
+| Setup (welcome, account, profile & theme, measurements, body scan, current body, goal, dream body, training days, recommendations) | `src/app/onboarding/`, `src/app/scan.tsx` |
+| Home, Workouts, Health, Profile tabs | `src/app/(tabs)/` |
+| Settings, Analytics, workout session, celebration, plan editor, exercise and program details, theme, subscription | `src/app/*.tsx` and folders |
+| Dotted 3D body (particle model, drag to rotate, muscle highlight) | `src/lib/body-model.ts`, `src/components/dotted-body.tsx` |
+| Live dotted camera (halftone shader over camera frames) | `src/components/dotted-camera.tsx` |
+| Data saved on the device | `src/store/` |
+| Exercise library, programs and workout recommendations | `src/data/` |
 
-## Learn more
+## Themes
 
-To learn more about developing your project with Expo, look at the following resources:
+Women's accounts are pink, men's are blue (`src/constants/theme.ts`). The account type sets the default and it can be changed in Settings > Theme.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Not done yet
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- Online accounts (Sign in with Apple and email), so data currently lives on the device only.
+- Apple Health sync. Health shows only what the user enters, labelled "Manual".
+- Payments (RevenueCat). The subscription screen does not charge.
+- Exercise photos and demo videos. Add licensed video URLs in `src/data/exercise-videos.ts`.
+- Notifications for workout reminders (the setting is saved, nothing is scheduled yet).

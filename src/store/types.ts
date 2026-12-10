@@ -1,0 +1,90 @@
+import type { AccountTheme } from '@/constants/theme';
+import type { Difficulty } from '@/data/exercises';
+import type { FitnessGoal } from '@/data/programs';
+
+export type Gender = 'female' | 'male';
+export type DataSource = 'manual' | 'apple-health';
+
+/** 0..1 sliders that drive the dotted figure. */
+export type BodyShape = { fat: number; muscle: number };
+
+export type Profile = {
+  name: string;
+  email: string;
+  gender: Gender;
+  theme: AccountTheme;
+  heightCm: number | null;
+  currentWeightKg: number | null;
+  dreamWeightKg: number | null;
+  goal: FitnessGoal | null;
+  level: Difficulty;
+  /** Monday = 0 ... Sunday = 6. */
+  trainingDays: number[];
+  currentShape: BodyShape | null;
+  dreamShape: BodyShape | null;
+  avatarUri: string | null;
+  /** True once the body scan has been done at least once. */
+  scanned: boolean;
+  onboarded: boolean;
+};
+
+export type PlanExercise = {
+  exerciseId: string;
+  sets: number;
+  reps: number;
+  weightKg: number;
+};
+
+export type DayPlan = {
+  name: string;
+  exercises: PlanExercise[];
+};
+
+export type LoggedSet = { reps: number; weightKg: number; done: boolean };
+
+export type WorkoutLog = {
+  id: string;
+  /** ISO timestamp when finished. */
+  finishedAt: string;
+  name: string;
+  durationMin: number;
+  calories: number;
+  exercises: { exerciseId: string; sets: LoggedSet[] }[];
+};
+
+export type Reading<T = number> = { date: string; value: T; source: DataSource };
+
+export type Health = {
+  weights: Reading[];
+  /** dayKey -> ml */
+  water: Record<string, number>;
+  /** dayKey -> minutes */
+  sleep: Record<string, Reading>;
+  steps: Record<string, Reading>;
+  heartRate: Reading[];
+  goals: { waterMl: number; sleepMin: number; steps: number };
+  appleHealthConnected: boolean;
+};
+
+export type Settings = {
+  notifications: boolean;
+  workoutReminders: boolean;
+  reminderHour: number;
+  shareAnalytics: boolean;
+};
+
+export type Subscription = {
+  plan: 'free' | 'plus-monthly' | 'plus-annual';
+  renewsAt: string | null;
+};
+
+export type AppState = {
+  version: 1;
+  profile: Profile;
+  /** Keyed by weekday index. */
+  plans: Record<number, DayPlan>;
+  logs: WorkoutLog[];
+  health: Health;
+  settings: Settings;
+  subscription: Subscription;
+};
