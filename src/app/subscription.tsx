@@ -75,7 +75,7 @@ export default function SubscriptionScreen() {
   const W = Math.min(width, MaxContentWidth);
 
   const FAQ = [
-    { q: `What does ${APP_NAME} PLUS include?`, a: `Your full training plan, every program and workout, your Your Body vs Dream Body tracking, and progress analytics.` },
+    { q: 'What does Premium include?', a: `${APP_NAME} PLUS gives you your full training plan, every program and workout, your Your Body vs Dream Body tracking, and progress analytics.` },
     { q: 'Can I get a refund?', a: 'Purchases are handled by Apple. You can request a refund at reportaproblem.apple.com.' },
     { q: 'What if I forget to cancel?', a: hasTrial ? `We'll send you a reminder 2 days before your free trial ends, so you're never charged by surprise.` : 'You can cancel any time in your Apple ID settings. You keep PLUS until the end of the period you paid for.' },
     { q: 'How do I cancel?', a: 'Open the Settings app on your iPhone, tap your name, then Subscriptions, then EVOLVED. Cancel at least 24 hours before the period ends.' },
@@ -228,12 +228,18 @@ export default function SubscriptionScreen() {
       {/* 7 + 8. Reminder promise and a big CTA in thumb reach */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm, borderTopColor: p.border, backgroundColor: p.background }]}>
         {hasTrial && (
-          <Row style={{ justifyContent: 'center', marginBottom: 6 }}>
-            <Ionicons name="notifications" size={14} color={p.accent} />
-            <Txt variant="caption" color="secondary">{`We'll remind you before your trial ends. Cancel before ${trialEnd} and pay nothing.`}</Txt>
-          </Row>
+          <View style={{ alignItems: 'center', marginBottom: 6 }}>
+            <Row gap={6}>
+              <Ionicons name="checkmark-circle" size={16} color={p.accent} />
+              <Txt variant="label">Cancel before the trial ends and pay nothing.</Txt>
+            </Row>
+            <Row gap={6} style={{ marginTop: 2 }}>
+              <Ionicons name="notifications" size={14} color={p.accent} />
+              <Txt variant="caption" color="secondary">{`We'll remind you 2 days before your free trial ends (${trialEnd}).`}</Txt>
+            </Row>
+          </View>
         )}
-        <Button title={hasTrial ? `Start ${TRIAL_DAYS}-day free trial` : `Subscribe for ${money(chosen.price)}/${chosen.period}`} onPress={buy} />
+        <Button title={hasTrial ? 'Try for $0.00' : `Subscribe for ${money(chosen.price)}/${chosen.period}`} onPress={buy} />
         <Txt variant="caption" color="muted" align="center" style={{ marginTop: 6 }}>
           {hasTrial
             ? `Free for ${TRIAL_DAYS} days, then ${money(chosen.price)} per ${chosen.period}. Renews automatically unless cancelled at least 24 hours before the end of the period.`
