@@ -39,6 +39,8 @@ type Props = {
   view?: 'front' | 'back';
   /** Vertical slice of the body to fit in the frame, in metres from the floor. */
   yRange?: [number, number];
+  /** Colour of the non-highlighted dots when a muscle is lit. */
+  restColor?: string;
   /** Turn off the clock for static thumbnails (saves battery in grids). */
   animated?: boolean;
   style?: ViewStyle;
@@ -62,6 +64,7 @@ export function DottedBody({
   view = 'front',
   yRange,
   animated = true,
+  restColor,
   style,
 }: Props) {
   const base = useMemo(
@@ -197,13 +200,13 @@ export function DottedBody({
         <Points points={auraProjected} mode="points" color={`${color}99`} strokeWidth={dotSize * 0.9} strokeCap="round" />
       )}
       {/* Back of the body, dimmer */}
-      <Points points={back} mode="points" color={`${color}A6`} strokeWidth={dotSize * 0.9} strokeCap="round" />
+      <Points points={back} mode="points" color={dimmed && restColor ? restColor : `${color}A6`} strokeWidth={dotSize * 0.9} strokeCap="round" />
       {/* Glow pass */}
       {!dimmed && (
         <Points points={front} mode="points" color={`${color}30`} strokeWidth={dotSize * 3.4} strokeCap="round" />
       )}
       {/* Crisp front particles */}
-      <Points points={front} mode="points" color={dimmed ? '#FFFFFF8C' : color} strokeWidth={dotSize} strokeCap="round" />
+      <Points points={front} mode="points" color={dimmed ? (restColor ?? '#FFFFFF8C') : color} strokeWidth={dotSize} strokeCap="round" />
       {/* Highlighted muscle */}
       {dimmed && (
         <Group>

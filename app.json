@@ -14,7 +14,8 @@
       "infoPlist": {
         "NSCameraUsageDescription": "EVOLVE uses your camera to show you as a glowing dotted figure. Photos are never saved or uploaded.",
         "NSPhotoLibraryUsageDescription": "Choose a profile picture."
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -56,7 +57,8 @@
           "photosPermission": "Choose a profile picture."
         }
       ],
-      "expo-video"
+      "expo-video",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true,

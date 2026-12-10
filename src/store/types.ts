@@ -11,6 +11,8 @@ export type BodyShape = { fat: number; muscle: number };
 export type Profile = {
   name: string;
   email: string;
+  /** Stable Apple ID user id when the person used Sign in with Apple. Stored on this phone only. */
+  appleUserId?: string | null;
   gender: Gender;
   theme: AccountTheme;
   heightCm: number | null;
