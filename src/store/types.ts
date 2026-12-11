@@ -10,6 +10,8 @@ export type BodyShape = { fat: number; muscle: number };
 
 export type Profile = {
   name: string;
+  /** The name people choose to go by in the app (letters, numbers, . and _). */
+  username?: string;
   email: string;
   /** Stable Apple ID user id when the person used Sign in with Apple. Stored on this phone only. */
   appleUserId?: string | null;
@@ -30,6 +32,8 @@ export type Profile = {
   /** The person's own outline from their scan, drawn as glowing particles (no photo). */
   scanFigure?: string | null;
   onboarded: boolean;
+  /** Show the warm "welcome home" greeting once: 'new' after setup, 'back' after signing in again. */
+  welcome?: 'new' | 'back' | null;
 };
 
 export type PlanExercise = {
@@ -94,7 +98,7 @@ export type Settings = {
 };
 
 export type Subscription = {
-  plan: 'free' | 'plus-monthly' | 'plus-annual';
+  plan: 'free' | 'plus-monthly' | 'plus-annual' | 'elite-monthly';
   renewsAt: string | null;
 };
 

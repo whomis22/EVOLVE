@@ -36,6 +36,7 @@ export default function ProfileScreen() {
           )}
         </View>
         <Txt variant="title" style={{ marginTop: Spacing.md }}>{profile.name || 'Your name'}</Txt>
+        {profile.username ? <Txt variant="label" color="accent">{`@${profile.username}`}</Txt> : null}
         <Txt variant="label" color="secondary">{profile.level}</Txt>
       </FadeIn>
 
@@ -99,6 +100,7 @@ export default function ProfileScreen() {
         <SectionTitle title="Account Information" />
         <Card style={{ gap: Spacing.md }} onPress={() => router.push('/edit-profile')}>
           <InfoLine label="Name" value={profile.name || '—'} />
+          <InfoLine label="Username" value={profile.username ? `@${profile.username}` : '—'} />
           <InfoLine label="Email" value={profile.email || '—'} />
           <InfoLine label="Account" value={profile.gender === 'female' ? "Women's" : "Men's"} />
           <InfoLine label="Height" value={profile.heightCm ? `${profile.heightCm} cm` : '—'} />

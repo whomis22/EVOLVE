@@ -28,7 +28,7 @@ export default function Recommendations() {
       days.forEach((d, i) => {
         plans[d] = planFromTemplate(rotation[i % rotation.length]);
       });
-      return { ...s, plans, profile: { ...s.profile, onboarded: true } };
+      return { ...s, plans, profile: { ...s.profile, onboarded: true, welcome: 'new' } };
     });
   };
 

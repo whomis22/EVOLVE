@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Logo } from '@/components/brand';
+import { WelcomeHome } from '@/components/welcome-home';
 import { YourBody } from '@/components/your-body';
 import { Button, Card, FadeIn, Row, Screen, Txt } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -38,6 +39,7 @@ export default function HomeScreen() {
 
   return (
     <Screen tabs>
+      <WelcomeHome />
       <Row style={{ justifyContent: 'space-between', marginBottom: Spacing.xl }}>
         <Logo />
         <Pressable
