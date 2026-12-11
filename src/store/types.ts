@@ -44,6 +44,22 @@ export type DayPlan = {
 
 export type LoggedSet = { reps: number; weightKg: number; done: boolean };
 
+/** A workout the person put together themselves from the muscle grid. */
+export type Routine = {
+  id: string;
+  name: string;
+  createdAt: string;
+  exercises: PlanExercise[];
+};
+
+/** A workout in progress, kept so ticks survive leaving the screen or closing the app. */
+export type ActiveSession = {
+  /** Weekday index as a string, or "r:<routineId>". */
+  key: string;
+  startedAt: number;
+  sets: LoggedSet[][];
+};
+
 export type WorkoutLog = {
   id: string;
   /** ISO timestamp when finished. */
@@ -85,6 +101,10 @@ export type AppState = {
   profile: Profile;
   /** Keyed by weekday index. */
   plans: Record<number, DayPlan>;
+  routines: Routine[];
+  /** Exercise ids picked from the muscle grid, not yet saved as a routine. */
+  routineDraft: string[];
+  activeSession: ActiveSession | null;
   logs: WorkoutLog[];
   health: Health;
   settings: Settings;

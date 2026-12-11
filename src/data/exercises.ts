@@ -1,3 +1,5 @@
+import { LIBRARY_ROWS } from './library-rows';
+
 export type MuscleGroup =
   | 'Glutes'
   | 'Legs'
@@ -22,6 +24,11 @@ export type Exercise = {
   defaultSets: number;
   defaultReps: number;
   steps: string[];
+  /** Free Exercise DB id: gives the two demo photos and exact target muscles. */
+  dbId?: string;
+  /** Muscles in Free Exercise DB words (e.g. "quadriceps", "lats"). */
+  primary?: string[];
+  secondary?: string[];
 };
 
 export const MUSCLE_GROUPS: MuscleGroup[] = [
@@ -478,7 +485,108 @@ export const EXERCISES: Exercise[] = [
   },
 ];
 
-export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);
+/** Demo photos come from Free Exercise DB (public domain). Swap this to self-host. */
+export const EXERCISE_IMAGE_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
+
+/** Start and end position photos for an exercise, if it has them. */
+export function exerciseImages(e: Exercise | undefined): string[] {
+  if (!e?.dbId) return [];
+  return [`${EXERCISE_IMAGE_BASE}/${e.dbId}/0.jpg`, `${EXERCISE_IMAGE_BASE}/${e.dbId}/1.jpg`];
+}
+
+/** Our hand-written exercises, matched to their Free Exercise DB entry for photos. */
+const OWN_DB_IDS: Record<string, string> = {
+  'hip-thrust': 'Barbell_Hip_Thrust',
+  'glute-bridge': 'Butt_Lift_Bridge',
+  'cable-kickback': 'One-Legged_Cable_Kickback',
+  'back-squat': 'Barbell_Squat',
+  'goblet-squat': 'Goblet_Squat',
+  rdl: 'Romanian_Deadlift',
+  'walking-lunge': 'Bodyweight_Walking_Lunge',
+  'leg-press': 'Leg_Press',
+  'bench-press': 'Barbell_Bench_Press_-_Medium_Grip',
+  'push-up': 'Pushups',
+  'db-fly': 'Dumbbell_Flyes',
+  'lat-pulldown': 'Wide-Grip_Lat_Pulldown',
+  'bent-row': 'Bent_Over_Barbell_Row',
+  'pull-up': 'Pullups',
+  'shoulder-press': 'Dumbbell_Shoulder_Press',
+  'lateral-raise': 'Side_Lateral_Raise',
+  'bicep-curl': 'Dumbbell_Bicep_Curl',
+  'tricep-dip': 'Bench_Dips',
+  plank: 'Plank',
+  'hanging-leg-raise': 'Hanging_Leg_Raise',
+  'dead-bug': 'Dead_Bug',
+  'tricep-pushdown': 'Triceps_Pushdown',
+  'hammer-curl': 'Hammer_Curls',
+  'leg-curl': 'Lying_Leg_Curls',
+  crunch: 'Crunches',
+  'jump-rope': 'Rope_Jumping',
+  burpee: 'Burpees',
+};
+
+const GROUP_OF: Record<string, MuscleGroup> = {
+  chest: 'Chest',
+  biceps: 'Arms',
+  triceps: 'Arms',
+  forearms: 'Arms',
+  lats: 'Back',
+  'middle back': 'Back',
+  'lower back': 'Back',
+  traps: 'Back',
+  shoulders: 'Shoulders',
+  abdominals: 'Core',
+  quadriceps: 'Legs',
+  hamstrings: 'Legs',
+  calves: 'Legs',
+  adductors: 'Legs',
+  abductors: 'Legs',
+  glutes: 'Glutes',
+};
+
+const LEVELS: Difficulty[] = ['Beginner', 'Intermediate', 'Advanced'];
+const cap = (t: string) => t.replace(/\b\w/g, (c) => c.toUpperCase());
+
+const ROW_BY_ID = new Map(LIBRARY_ROWS.map((r) => [r[0], r]));
+
+// Give our own exercises their photos and exact muscles.
+for (const e of EXERCISES) {
+  const row = ROW_BY_ID.get(OWN_DB_IDS[e.id]);
+  if (!row) continue;
+  e.dbId = row[0];
+  e.primary = row[4];
+  e.secondary = row[5];
+}
+const OWN_DB = new Set(Object.values(OWN_DB_IDS));
+
+/** The full library: our own exercises first, then 800 more from Free Exercise DB. */
+export const LIBRARY: Exercise[] = [
+  ...EXERCISES,
+  ...LIBRARY_ROWS.filter((r) => !OWN_DB.has(r[0])).map(
+    ([id, name, level, equipment, primary, secondary, category, steps]): Exercise => {
+      const cardio = category === 'cardio' || category === 'plyometrics';
+      const stretch = category === 'stretching';
+      return {
+        id: `db:${id}`,
+        dbId: id,
+        name,
+        muscle: category === 'cardio' ? 'Cardio' : GROUP_OF[primary[0]] ?? 'Core',
+        targets: [...primary, ...secondary].slice(0, 3).map(cap),
+        primary,
+        secondary,
+        difficulty: LEVELS[level],
+        equipment: cap(equipment),
+        minutes: stretch ? 3 : cardio ? 6 : 6,
+        defaultSets: stretch ? 2 : 3,
+        defaultReps: stretch ? 30 : cardio ? 12 : 10,
+        steps,
+      };
+    },
+  ),
+];
+
+const BY_ID = new Map(LIBRARY.map((e) => [e.id, e]));
+export const exerciseById = (id: string) => BY_ID.get(id);
 
 export const MUSCLE_ICONS: Record<MuscleGroup, string> = {
   Glutes: 'body',

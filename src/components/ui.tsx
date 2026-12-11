@@ -64,14 +64,16 @@ type ScreenProps = {
   tabs?: boolean;
   style?: StyleProp<ViewStyle>;
   header?: ReactNode;
+  /** Pinned bar at the bottom, above the tab bar when there is one. */
+  footer?: ReactNode;
 };
 
-export function Screen({ children, scroll = true, tabs = false, style, header }: ScreenProps) {
+export function Screen({ children, scroll = true, tabs = false, style, header, footer }: ScreenProps) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const pad = {
     paddingTop: insets.top + Spacing.md,
-    paddingBottom: (tabs ? 96 : Spacing.xxxl) + insets.bottom,
+    paddingBottom: (tabs ? 96 : Spacing.xxxl) + insets.bottom + (footer ? 84 : 0),
     paddingHorizontal: Spacing.xl,
   };
   const inner = (
@@ -89,6 +91,11 @@ export function Screen({ children, scroll = true, tabs = false, style, header }:
       ) : (
         <View style={[styles.flex, pad]}>{inner}</View>
       )}
+      {footer ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: (tabs ? 92 : Spacing.lg) + insets.bottom, paddingHorizontal: Spacing.xl, alignItems: 'center' }}>
+          <View style={{ width: '100%', maxWidth: MaxContentWidth }}>{footer}</View>
+        </View>
+      ) : null}
     </View>
   );
 }

@@ -23,19 +23,22 @@ export default function CompleteScreen() {
   const { profile } = state;
   const log = state.logs.find((l) => l.id === id) ?? state.logs.at(-1);
   const setsDone = log?.exercises.reduce((s, e) => s + e.sets.filter((x) => x.done).length, 0) ?? 0;
+  const totalSets = log?.exercises.reduce((s, e) => s + e.sets.length, 0) ?? 0;
+  const allDone = totalSets > 0 && setsDone === totalSets;
   const points = log ? POINTS_PER_WORKOUT + setsDone * POINTS_PER_SET : 0;
 
   useEffect(() => {
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   }, []);
 
-  const figW = Math.min(width, MaxContentWidth);
-  const figH = Math.min(height * 0.56, figW * 1.35);
+  // Keep the artwork's own shape (700 x 1416) so the whole figure shows, head to feet.
+  const figH = Math.min(height * 0.5, (Math.min(width, MaxContentWidth) - 40) / (700 / 1416));
+  const figW = figH * (700 / 1416);
   const shape = profile.dreamShape ?? dreamShapeFrom(profile.gender, profile.heightCm, profile.dreamWeightKg, profile.goal);
 
   return (
     <View style={[styles.root, { backgroundColor: p.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.xl }]}>
-      <Animated.View entering={FadeIn.duration(900)}>
+      <Animated.View entering={FadeIn.duration(900)} style={{ marginTop: Spacing.xl }}>
         <DottedBody
           gender={profile.gender}
           shape={{ ...shape, muscle: Math.max(shape.muscle, 0.6) }}
@@ -55,8 +58,8 @@ export default function CompleteScreen() {
           <Ionicons name="checkmark" size={30} color={p.accent} />
         </Animated.View>
         <Animated.View entering={FadeInUp.delay(500)} style={{ alignItems: 'center' }}>
-          <Txt variant="display" style={{ marginTop: Spacing.md }}>YOU DID IT!</Txt>
-          <Txt variant="body" color="secondary">Workout complete</Txt>
+          <Txt variant="display" style={{ marginTop: Spacing.md }}>{allDone ? 'YOU DID IT!' : 'WORKOUT SAVED'}</Txt>
+          <Txt variant="body" color="secondary">{allDone ? 'Every set done' : `${setsDone} of ${totalSets} sets done. Finish them all next time!`}</Txt>
           {log ? (
             <Row gap={Spacing.xl} style={{ marginTop: Spacing.lg }}>
               <Mini value={`${log.durationMin} min`} label="Time" />
@@ -95,6 +98,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.9,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 0 },
-    marginTop: -40,
+    marginTop: Spacing.md,
   },
 });

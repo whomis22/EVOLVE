@@ -15,7 +15,7 @@ export default function CurrentBody() {
     <OnboardingShell step={4} title="Your Current Body" subtitle="Review and confirm" onNext={() => router.push('/onboarding/goal')}>
       <BodyAdjuster gender={profile.gender} shape={shape} onChange={(s) => update((st) => ({ ...st, profile: { ...st.profile, currentShape: s } }))} />
       <Txt variant="caption" color="muted" align="center" style={{ marginTop: Spacing.md }}>
-        Built from your height and weight. Use + and − until it looks like you, and drag to rotate.
+        This is you on EVOLVED. Your workouts are matched to your height, weight and goal.
       </Txt>
     </OnboardingShell>
   );

@@ -36,7 +36,7 @@ export default function ProgramDetail() {
               const e = exerciseById(eid)!;
               return (
                 <Card key={eid} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: eid } })} style={styles.row}>
-                  <ExerciseThumb muscle={e.muscle} size={46} />
+                  <ExerciseThumb muscle={e.muscle} id={e.id} size={46} />
                   <View style={{ flex: 1 }}>
                     <Txt variant="label">{e.name}</Txt>
                     <Txt variant="caption" color="secondary">{`${e.defaultSets} × ${e.defaultReps} · ${e.difficulty}`}</Txt>

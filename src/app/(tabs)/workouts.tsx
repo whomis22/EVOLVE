@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ExerciseThumb } from '@/components/exercise-thumb';
 import { hasVideo } from '@/components/exercise-video';
-import { MuscleGrid, tileMatches, type MuscleTile } from '@/components/muscle-grid';
+import { exercisesFor, MuscleArt, MuscleGrid, MUSCLE_TILES, type MuscleTile } from '@/components/muscle-grid';
 import {
   Card,
   EmptyState,
@@ -20,10 +20,11 @@ import {
   tap,
 } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
-import { EXERCISES, exerciseById, MUSCLE_GROUPS, type Difficulty } from '@/data/exercises';
+import { EXERCISES, exerciseById, LIBRARY, MUSCLE_GROUPS, type Difficulty } from '@/data/exercises';
 import { PROGRAMS, TEMPLATE_WORKOUTS, goalLabel } from '@/data/programs';
 import { usePalette } from '@/hooks/use-palette';
 import { DAY_NAMES } from '@/lib/dates';
+import { routineMinutes, useRoutineDraft } from '@/lib/routines';
 import { useStore } from '@/store/store';
 import type { DayPlan } from '@/store/types';
 
@@ -35,9 +36,10 @@ const planMinutes = (plan: DayPlan) =>
 export default function WorkoutsScreen() {
   const [tab, setTab] = useState<Tab>('all');
   const [query, setQuery] = useState('');
+  const draft = useRoutineDraft();
 
   return (
-    <Screen tabs>
+    <Screen tabs footer={draft.ids.length ? <DraftBar count={draft.ids.length} /> : null}>
       <ScreenHeader title="Workouts" />
       <Field icon="search" placeholder="Search for exercises" value={query} onChangeText={setQuery} style={{ marginBottom: Spacing.lg }} returnKeyType="search" />
       {query.trim() ? (
@@ -48,7 +50,7 @@ export default function WorkoutsScreen() {
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'all', label: 'All' },
+              { value: 'all', label: 'Build' },
               { value: 'yours', label: 'Yours' },
               { value: 'programs', label: 'Programs' },
               { value: 'exercises', label: 'Exercises' },
@@ -73,6 +75,40 @@ function YoursTab({ onSeeAll }: { onSeeAll: () => void }) {
 
   return (
     <View>
+      <SectionTitle title="My Routines" action="Build new" onAction={onSeeAll} />
+      {state.routines.length === 0 ? (
+        <Card>
+          <EmptyState icon="construct-outline" title="No routines yet" body="Tap a muscle in Build, add the exercises you like, and save them as a routine." action="Build a routine" onAction={onSeeAll} />
+        </Card>
+      ) : (
+        <View style={{ gap: Spacing.md }}>
+          {state.routines.map((r) => {
+            const inProgress = state.activeSession?.key === `r:${r.id}`;
+            return (
+              <Card key={r.id} onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })} style={styles.planRow}>
+                <ExerciseThumb muscle={exerciseById(r.exercises[0]?.exerciseId ?? '')?.muscle ?? 'Core'} id={r.exercises[0]?.exerciseId} size={46} rounded={23} />
+                <View style={{ flex: 1 }}>
+                  <Txt variant="heading">{r.name}</Txt>
+                  <Txt variant="caption" color={inProgress ? 'accent' : 'muted'}>
+                    {inProgress ? 'In progress · tap to carry on' : `${r.exercises.length} exercises · ${routineMinutes(r)} min`}
+                  </Txt>
+                </View>
+                <Pressable
+                  accessibilityLabel={`Start ${r.name}`}
+                  hitSlop={8}
+                  onPress={() => {
+                    tap();
+                    router.push({ pathname: '/workout/[day]', params: { day: `r:${r.id}` } });
+                  }}
+                  style={[styles.play, { backgroundColor: p.accent }]}>
+                  <Ionicons name="play" size={16} color={p.onAccent} />
+                </Pressable>
+              </Card>
+            );
+          })}
+        </View>
+      )}
+
       <SectionTitle title="Your Plan" action="Edit days" onAction={() => router.push('/goals')} />
       {days.length === 0 ? (
         <Card>
@@ -118,7 +154,7 @@ function YoursTab({ onSeeAll }: { onSeeAll: () => void }) {
           const mins = w.exerciseIds.reduce((s, id) => s + (exerciseById(id)?.minutes ?? 5), 0);
           return (
             <Pressable key={w.id} onPress={() => router.push({ pathname: '/program/[id]', params: { id: `w:${w.id}` } })} style={styles.exploreCard}>
-              <ExerciseThumb muscle={first.muscle} size="100%" rounded={Radius.lg} />
+              <ExerciseThumb muscle={first.muscle} id={first.id} size="100%" rounded={Radius.lg} />
               <View style={styles.exploreLabel}>
                 <Txt variant="label">{w.name}</Txt>
                 <Txt variant="caption" color="secondary">{mins - 5}–{mins + 5} min</Txt>
@@ -134,18 +170,71 @@ function YoursTab({ onSeeAll }: { onSeeAll: () => void }) {
 function ExerciseRow({ id }: { id: string }) {
   const e = exerciseById(id)!;
   const palette = usePalette();
+  const draft = useRoutineDraft();
+  const picked = draft.has(id);
   return (
-    <Card onPress={() => router.push({ pathname: '/exercise/[id]', params: { id } })} style={styles.exRow}>
-      <ExerciseThumb muscle={e.muscle} size={52} />
+    <Card onPress={() => router.push({ pathname: '/exercise/[id]', params: { id } })} style={[styles.exRow, picked && { borderColor: palette.accent }]}>
+      <ExerciseThumb muscle={e.muscle} id={e.id} size={64} />
       <View style={{ flex: 1 }}>
-        <Txt variant="label">{e.name}</Txt>
-        <Txt variant="caption" color="secondary">
-          {e.minutes} min · {e.difficulty}
+        <Txt variant="label" numberOfLines={2}>{e.name}</Txt>
+        <Txt variant="caption" color="secondary" numberOfLines={1}>
+          {e.difficulty} · {e.equipment}
         </Txt>
+        <Row gap={6} style={{ marginTop: 4 }}>
+          <DifficultyDots level={e.difficulty} />
+          {hasVideo(e.id) || e.dbId ? <Txt variant="caption" color="muted">See how</Txt> : null}
+        </Row>
       </View>
-      <DifficultyDots level={e.difficulty} />
-      <Ionicons name="play-circle-outline" size={20} color={hasVideo(e.id) ? palette.accent : palette.textMuted} />
+      <Pressable
+        accessibilityLabel={picked ? `Remove ${e.name} from routine` : `Add ${e.name} to routine`}
+        hitSlop={10}
+        onPress={() => {
+          tap();
+          draft.toggle(id);
+        }}
+        style={[styles.add, { borderColor: palette.accent, backgroundColor: picked ? palette.accent : 'transparent' }]}>
+        <Ionicons name={picked ? 'checkmark' : 'add'} size={20} color={picked ? palette.onAccent : palette.accent} />
+      </Pressable>
     </Card>
+  );
+}
+
+/** Long lists render 25 at a time. */
+function PagedList({ ids }: { ids: string[] }) {
+  const [n, setN] = useState(25);
+  return (
+    <View style={{ gap: Spacing.sm }}>
+      {ids.slice(0, n).map((id) => (
+        <ExerciseRow key={id} id={id} />
+      ))}
+      {ids.length > n && (
+        <Pressable onPress={() => setN((x) => x + 25)} style={{ alignSelf: 'center', padding: Spacing.md }} hitSlop={8}>
+          <Txt variant="label" color="accent">{`Show more (${ids.length - n} left)`}</Txt>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function DraftBar({ count }: { count: number }) {
+  const p = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => {
+        tap();
+        router.push({ pathname: '/routine/[id]', params: { id: 'new' } });
+      }}
+      style={({ pressed }) => [styles.draftBar, { backgroundColor: p.accent, shadowColor: p.accent }, pressed && { opacity: 0.85 }]}>
+      <View style={[styles.draftCount, { backgroundColor: p.onAccent }]}>
+        <Txt variant="label" style={{ color: p.accent, fontWeight: '800' }}>{count}</Txt>
+      </View>
+      <Txt variant="label" style={{ color: p.onAccent, flex: 1, fontWeight: '700' }}>
+        {count === 1 ? 'exercise picked' : 'exercises picked'}
+      </Txt>
+      <Txt variant="label" style={{ color: p.onAccent, fontWeight: '700' }}>Review routine</Txt>
+      <Ionicons name="chevron-forward" size={18} color={p.onAccent} />
+    </Pressable>
   );
 }
 
@@ -214,48 +303,41 @@ function ProgramsTab() {
 function MuscleTab() {
   const [tile, setTile] = useState<MuscleTile | null>(null);
   const p = usePalette();
+  const draft = useRoutineDraft();
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const t of MUSCLE_TILES) c[t.key] = draft.ids.filter((id) => exerciseById(id)?.primary?.some((m) => t.muscles.includes(m))).length;
+    return c;
+  }, [draft.ids]);
+  const list = useMemo(() => (tile ? exercisesFor(tile).map((e) => e.id) : []), [tile]);
+
   if (!tile) {
     return (
       <View>
-        <SectionTitle title="Muscle Groups" />
-        <MuscleGrid onSelect={setTile} />
-        <LibraryByMuscle />
+        <SectionTitle title="Build your workout" />
+        <Txt variant="label" color="secondary" style={{ marginTop: -Spacing.sm, marginBottom: Spacing.lg }}>
+          Tap a muscle, add the exercises you want, then save them as a routine you can tick off later.
+        </Txt>
+        <MuscleGrid onSelect={setTile} counts={counts} />
       </View>
     );
   }
-  const list = EXERCISES.filter((e) => tileMatches(tile, e));
-  const workoutsFor = TEMPLATE_WORKOUTS.filter((w) => w.exerciseIds.some((id) => list.some((e) => e.id === id)));
   return (
     <View>
       <Row style={{ marginTop: Spacing.xl, marginBottom: Spacing.md }}>
         <Pressable onPress={() => setTile(null)} hitSlop={8} accessibilityLabel="Back to muscle groups">
-          <Ionicons name="arrow-back" size={20} color={p.text} />
+          <Ionicons name="arrow-back" size={22} color={p.text} />
         </Pressable>
-        <Txt variant="heading">{tile.label}</Txt>
-        <Txt variant="caption" color="secondary">{`${list.length} exercises`}</Txt>
+        <MuscleArt tile={tile} width={54} height={60} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="title">{tile.label}</Txt>
+          <Txt variant="caption" color="secondary">{`${list.length} exercises · tap + to add`}</Txt>
+        </View>
       </Row>
-      {workoutsFor.length > 0 && (
-        <>
-          <Txt variant="label" color="secondary" style={{ marginBottom: Spacing.sm }}>{`Workouts for ${tile.label.toLowerCase()}`}</Txt>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.sm, paddingBottom: Spacing.lg }}>
-            {workoutsFor.map((w) => (
-              <Card key={w.id} onPress={() => router.push({ pathname: '/program/[id]', params: { id: `w:${w.id}` } })} style={{ width: 150 }}>
-                <Txt variant="label">{w.name}</Txt>
-                <Txt variant="caption" color="secondary">{`${w.exerciseIds.length} exercises`}</Txt>
-              </Card>
-            ))}
-          </ScrollView>
-          <Txt variant="label" color="secondary" style={{ marginBottom: Spacing.sm }}>Exercises</Txt>
-        </>
-      )}
       {list.length === 0 ? (
         <EmptyState icon="barbell-outline" title="No exercises yet" body={`We're adding more ${tile.label.toLowerCase()} exercises soon.`} />
       ) : (
-        <View style={{ gap: Spacing.sm }}>
-          {list.map((e) => (
-            <ExerciseRow key={e.id} id={e.id} />
-          ))}
-        </View>
+        <PagedList key={tile.key} ids={list} />
       )}
     </View>
   );
@@ -263,32 +345,22 @@ function MuscleTab() {
 
 function ExercisesTab() {
   const [muscle, setMuscle] = useState<(typeof MUSCLE_GROUPS)[number] | 'all'>('all');
-  const list = EXERCISES.filter((e) => muscle === 'all' || e.muscle === muscle);
+  const list = useMemo(() => LIBRARY.filter((e) => muscle === 'all' || e.muscle === muscle).map((e) => e.id), [muscle]);
   return (
     <View>
       <Chips value={muscle} onChange={setMuscle} options={['all', ...MUSCLE_GROUPS] as const} label={(v) => (v === 'all' ? 'All' : v)} />
-      <View style={{ gap: Spacing.sm }}>
-        {list.map((e) => (
-          <ExerciseRow key={e.id} id={e.id} />
-        ))}
-      </View>
+      <PagedList key={muscle} ids={list} />
     </View>
   );
 }
 
 function SearchResults({ query }: { query: string }) {
-  const exercises = useMemo(
-    () => EXERCISES.filter((e) => `${e.name} ${e.muscle} ${e.targets.join(' ')}`.toLowerCase().includes(query)),
+  const ids = useMemo(
+    () => LIBRARY.filter((e) => `${e.name} ${e.muscle} ${e.targets.join(' ')} ${e.equipment}`.toLowerCase().includes(query)).map((e) => e.id),
     [query],
   );
-  if (!exercises.length) return <EmptyState icon="search" title="No matches" body={`Nothing found for "${query}".`} />;
-  return (
-    <View style={{ gap: Spacing.sm }}>
-      {exercises.map((e) => (
-        <ExerciseRow key={e.id} id={e.id} />
-      ))}
-    </View>
-  );
+  if (!ids.length) return <EmptyState icon="search" title="No matches" body={`Nothing found for "${query}".`} />;
+  return <PagedList key={query} ids={ids} />;
 }
 
 function Chips<T extends string>({
@@ -330,5 +402,8 @@ const styles = StyleSheet.create({
   exploreCard: { width: 150, height: 170, borderRadius: Radius.lg, overflow: 'hidden' },
   exploreLabel: { position: 'absolute', left: 10, bottom: 10, right: 10 },
   exRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md },
+  add: { width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  draftBar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, borderRadius: Radius.pill, paddingVertical: 12, paddingHorizontal: 14, shadowOpacity: 0.6, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 8 },
+  draftCount: { minWidth: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   chip: { borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: 14, paddingVertical: 7 },
 });

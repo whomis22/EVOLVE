@@ -66,7 +66,7 @@ export default function PlanEditor() {
             <FadeIn key={pe.exerciseId}>
               <Card>
                 <Row>
-                  <ExerciseThumb muscle={e.muscle} size={40} />
+                  <ExerciseThumb muscle={e.muscle} id={e.id} size={40} />
                   <Txt variant="label" style={{ flex: 1 }}>{e.name}</Txt>
                   <Pressable hitSlop={6} onPress={() => move(i, -1)} accessibilityLabel="Move up">
                     <Ionicons name="chevron-up" size={18} color={p.textSecondary} />
@@ -100,7 +100,7 @@ export default function PlanEditor() {
           <Field icon="search" placeholder="Search" value={q} onChangeText={setQ} />
           {options.map((e) => (
             <Pressable key={e.id} onPress={() => { tap(); add(e.id); }} style={styles.option}>
-              <ExerciseThumb muscle={e.muscle} size={36} />
+              <ExerciseThumb muscle={e.muscle} id={e.id} size={36} />
               <View style={{ flex: 1 }}>
                 <Txt variant="label">{e.name}</Txt>
                 <Txt variant="caption" color="secondary">{e.muscle}</Txt>

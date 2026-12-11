@@ -8,6 +8,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { exerciseById } from '@/data/exercises';
 import { usePalette } from '@/hooks/use-palette';
 import { DAY_SHORT } from '@/lib/dates';
+import { useRoutineDraft } from '@/lib/routines';
 import { useStore } from '@/store/store';
 
 export default function ExerciseDetail() {
@@ -16,6 +17,7 @@ export default function ExerciseDetail() {
   const { state, update } = useStore();
   const p = usePalette();
   const [added, setAdded] = useState<number | null>(null);
+  const draft = useRoutineDraft();
 
   if (!ex) {
     return (
@@ -53,6 +55,22 @@ export default function ExerciseDetail() {
           <Tag text={`${ex.defaultSets} × ${ex.defaultReps}`} />
           <Tag text={ex.equipment} />
         </Row>
+
+        <Button
+          title={draft.has(ex.id) ? 'Added to your new routine' : 'Add to routine'}
+          icon={draft.has(ex.id) ? 'checkmark-circle' : 'add-circle'}
+          variant={draft.has(ex.id) ? 'outline' : 'primary'}
+          onPress={() => {
+            tap();
+            draft.toggle(ex.id);
+          }}
+          style={{ marginTop: Spacing.lg }}
+        />
+        {draft.ids.length > 0 && (
+          <Pressable onPress={() => router.push({ pathname: '/routine/[id]', params: { id: 'new' } })} style={{ alignSelf: 'center', marginTop: Spacing.sm }} hitSlop={8}>
+            <Txt variant="label" color="accent">{`Review routine (${draft.ids.length})`}</Txt>
+          </Pressable>
+        )}
 
         <SectionTitle title="Targeted Muscles" />
         <Row gap={Spacing.sm} style={{ flexWrap: 'wrap' }}>
