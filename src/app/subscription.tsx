@@ -1,281 +1,654 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Ellipse } from 'react-native-svg';
 
 import { APP_NAME } from '@/components/brand';
 import { DottedBody } from '@/components/dotted-body';
-import { Button, Card, FadeIn, Row, Txt, tap } from '@/components/ui';
+import { Button, Txt, tap, type IconName } from '@/components/ui';
 import { PRIVACY_URL, TERMS_URL } from '@/constants/legal';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
-import { recommendFor, type FitnessGoal } from '@/data/programs';
+import { REVIEWS } from '@/data/reviews';
 import { usePalette } from '@/hooks/use-palette';
 import { ATHLETIC } from '@/lib/body';
-import { addDays } from '@/lib/dates';
 import { useStore } from '@/store/store';
 
-// Pricing and trial length are business decisions; change them here.
-// They must match the products set up in App Store Connect.
-const TRIAL_DAYS = 7;
-const PLANS = {
-  yearly: { label: 'Yearly', price: 79.99, period: 'year' },
-  monthly: { label: 'Monthly', price: 9.99, period: 'month' },
-} as const;
-type PlanId = keyof typeof PLANS;
-const money = (n: number) => `$${n.toFixed(2)}`;
-
-const PROMISE: Record<FitnessGoal, string> = {
-  'build-muscle': 'More muscle',
-  'lose-fat': 'Leaner',
-  'gain-weight': 'Stronger and fuller',
-  'improve-fitness': 'Fitter',
-  'maintain-weight': 'Consistent and strong',
+// Prices and trial length must match the products set up in App Store Connect.
+const TRIAL_DAYS = 5;
+const PRICES = {
+  plusMonthly: 4.99,
+  plusYearly: 47.9, // shown as $3.99/month
+  eliteMonthly: 7.99,
 };
+const money = (n: number) => `$${n.toFixed(2)}`;
+const yearlyPerMonth = Math.floor((PRICES.plusYearly / 12) * 100) / 100;
+const yearlySave = Math.round((1 - PRICES.plusYearly / (PRICES.plusMonthly * 12)) * 100);
 
-const OUTCOMES = [
-  'Walk into every session knowing exactly what to do',
-  'Watch your body move toward your dream body',
-  'Build a habit that fits around your week',
-  'Keep adding weight to the bar as you get stronger',
-  'Stay on track with streaks and training-day reminders',
+type Tier = 'free' | 'plus' | 'elite';
+type Cell = string | boolean | { check: true; note: string };
+
+const ROWS: { icon: IconName; label: string; cells: [Cell, Cell, Cell] }[] = [
+  {
+    icon: 'barbell-outline',
+    label: 'Workout library',
+    cells: ['Basic', 'Full', 'Full'],
+  },
+  {
+    icon: 'calendar-outline',
+    label: 'Personalized weekly plan',
+    cells: [false, true, true],
+  },
+  {
+    icon: 'body-outline',
+    label: 'Current + dream body visual',
+    cells: ['Basic profile', true, { check: true, note: 'Advanced insights' }],
+  },
+  {
+    icon: 'stats-chart',
+    label: 'Progress tracking',
+    cells: ['Basic', 'Detailed', 'Advanced analytics'],
+  },
+  {
+    icon: 'notifications-outline',
+    label: 'Reminders and streaks',
+    cells: ['Basic', true, true],
+  },
+  {
+    icon: 'color-wand-outline',
+    label: 'Plan adjustments',
+    cells: [false, 'Manual', 'Automatically adapts to progress'],
+  },
 ];
 
-// Real reviews only. Add them here once people have used the app;
-// the section stays hidden while this list is empty.
-const REVIEWS: { quote: string; name: string }[] = [];
-
-const COMPARE = {
-  cols: [APP_NAME, 'Coffee', 'Trainer'],
-  rows: [
-    { label: 'Cost per month', cells: [`${money(PLANS.yearly.price / 12)}`, '~$120', '$200+'] },
-    { label: 'Plans your workouts', cells: [true, false, true] },
-    { label: 'Shows your dream body', cells: [true, false, false] },
-    { label: 'Fits around your week', cells: [true, true, false] },
-  ],
+const CARDS: Record<Tier, { title: string; lines: string[]; icon: IconName }> = {
+  free: {
+    title: 'FREE',
+    icon: 'footsteps-outline',
+    lines: ['Track your workouts and build healthy habits.'],
+  },
+  plus: {
+    title: 'EVOLVE+',
+    icon: 'stats-chart',
+    lines: ['Personalized weekly workout plan', 'Current & dream body visual', 'Detailed progress tracking', 'Training-day reminders'],
+  },
+  elite: {
+    title: 'ELITE',
+    icon: 'trophy',
+    lines: [
+      'Everything in Evolve+ plus:',
+      'Adaptive plans that adjust to your strength and progress',
+      'Advanced body & strength analytics',
+      'Deeper progress reports & health insights',
+    ],
+  },
 };
 
 export default function SubscriptionScreen() {
   const { state } = useStore();
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const [plan, setPlan] = useState<PlanId>('yearly');
-  const [open, setOpen] = useState<number | null>(null);
-  const [notice, setNotice] = useState(false);
+  const [tier, setTier] = useState<Tier>('plus');
+  const [yearly, setYearly] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const goal = state.profile.goal ?? 'improve-fitness';
-  const weeks = recommendFor(goal).programs[0]?.weeks ?? 8;
-  const finish = addDays(new Date(), weeks * 7);
-  const finishMonth = finish.toLocaleDateString('en-US', { month: 'long' });
-  const finishDate = finish.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  const trialEnd = addDays(new Date(), TRIAL_DAYS).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  const chosen = PLANS[plan];
-  const hasTrial = plan === 'yearly';
-  const W = Math.min(width, MaxContentWidth);
+  const pick = (t: Tier) => {
+    tap();
+    setTier(t);
+    setNotice(null);
+  };
 
-  const FAQ = [
-    { q: 'What does Premium include?', a: `${APP_NAME} PLUS gives you your full training plan, every program and workout, your Your Body vs Dream Body tracking, and progress analytics.` },
-    { q: 'Can I get a refund?', a: 'Purchases are handled by Apple. You can request a refund at reportaproblem.apple.com.' },
-    { q: 'What if I forget to cancel?', a: hasTrial ? `We'll send you a reminder 2 days before your free trial ends, so you're never charged by surprise.` : 'You can cancel any time in your Apple ID settings. You keep PLUS until the end of the period you paid for.' },
-    { q: 'How do I cancel?', a: 'Open the Settings app on your iPhone, tap your name, then Subscriptions, then EVOLVED. Cancel at least 24 hours before the period ends.' },
-    { q: 'Is it for beginners?', a: 'Yes. Every program starts from your level, and each exercise shows you how to do it.' },
-    { q: 'When will I see results?', a: 'Most people feel stronger within 2 to 4 weeks of training consistently. Visible changes usually take 8 to 12 weeks.' },
-    { q: 'What if I miss a day?', a: 'Nothing breaks. Your plan moves to your next training day and you pick up where you left off.' },
-  ];
+  const price = tier === 'elite' ? PRICES.eliteMonthly : yearly ? PRICES.plusYearly : PRICES.plusMonthly;
+  const period = tier === 'plus' && yearly ? 'year' : 'month';
 
   const buy = () => {
-    tap();
+    if (tier === 'free') {
+      router.back();
+      return;
+    }
     // In-app purchases are connected in a later step. On success this should
     // also call scheduleTrialReminder(trial end date) from '@/lib/reminders'.
-    setNotice(true);
+    setNotice("Payments aren't switched on in this build yet, so nothing was charged.");
   };
+  const restore = () => {
+    tap();
+    setNotice("Payments aren't switched on in this build yet, so there is nothing to restore.");
+  };
+
+  const heading = ['Choose the plan', 'that fits '];
+  const sub = 'Track, plan and achieve your goals.';
+
+  // Call to action with the price terms and links Apple requires. Shown after the table and again at the end.
+  const cta = (
+    <>
+      <Button title={tier === 'free' ? 'Continue with Free' : `Start ${TRIAL_DAYS} Day Free Trial`} onPress={buy} style={{ marginTop: Spacing.xl }} />
+      <Txt variant="caption" color="secondary" align="center" style={{ marginTop: Spacing.sm }}>
+        {`${TRIAL_DAYS} days free for Evolve+ and Elite plans`}
+      </Txt>
+      {tier !== 'free' ? (
+        <Txt variant="caption" color="muted" align="center" style={{ marginTop: 4, fontSize: 11 }}>
+          {`Free for ${TRIAL_DAYS} days, then ${money(price)} per ${period}. Renews automatically unless cancelled at least 24 hours before the end of the period. Cancel any time in your Apple ID settings.`}
+        </Txt>
+      ) : null}
+      <View style={styles.links}>
+        <Pressable accessibilityRole="button" onPress={restore} hitSlop={8}>
+          <Txt variant="caption" color="secondary" style={styles.link}>
+            Restore Purchases
+          </Txt>
+        </Pressable>
+        <Txt variant="caption" color="muted">
+          |
+        </Txt>
+        <Pressable accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)} hitSlop={8}>
+          <Txt variant="caption" color="secondary" style={styles.link}>
+            Terms
+          </Txt>
+        </Pressable>
+        <Txt variant="caption" color="muted">
+          |
+        </Txt>
+        <Pressable accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)} hitSlop={8}>
+          <Txt variant="caption" color="secondary" style={styles.link}>
+            Privacy
+          </Txt>
+        </Pressable>
+      </View>
+      {notice ? (
+        <Txt variant="caption" color="accent" align="center" style={{ marginTop: Spacing.sm }}>
+          {notice}
+        </Txt>
+      ) : null}
+    </>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: p.background }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 220 + insets.bottom }} showsVerticalScrollIndicator={false}>
-        {/* 1. Personal promise */}
-        <View style={{ alignItems: 'center' }}>
-          <DottedBody gender={state.profile.gender} shape={state.profile.dreamShape ?? ATHLETIC} color={p.accent} width={W * 0.5} height={W * 1.0} />
-          <Pressable accessibilityLabel="Close" onPress={() => router.back()} hitSlop={10} style={[styles.close, { top: insets.top + Spacing.sm }]}>
-            <Ionicons name="close" size={22} color="#fff" />
-          </Pressable>
-        </View>
-        <View style={styles.body}>
-          <FadeIn>
-            <Txt variant="title" align="center">{`${PROMISE[goal]} by ${finishMonth}`}</Txt>
-            <Txt variant="caption" color="secondary" align="center" style={{ marginTop: 4 }}>
-              {`${APP_NAME} PLUS builds your ${weeks}-week plan around your goal and your week.`}
-            </Txt>
-            <View style={[styles.datePill, { borderColor: p.accent, backgroundColor: p.accentDim }]}>
-              <Txt variant="caption" color="secondary">Finish your path by</Txt>
-              <Txt variant="label" color="accent">{finishDate}</Txt>
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: insets.top + Spacing.sm,
+          paddingBottom: insets.bottom + Spacing.xl,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.page}>
+          {/* Header: wordmark, headline and the floating figure with glowing rings */}
+          <View style={styles.hero}>
+            <View pointerEvents="none" style={styles.figure}>
+              <Svg width={190} height={240} style={StyleSheet.absoluteFill}>
+                <Ellipse cx={95} cy={92} rx={88} ry={18} stroke={p.accent} strokeOpacity={0.55} strokeWidth={1.4} fill="none" />
+                <Ellipse cx={95} cy={150} rx={78} ry={15} stroke={p.accent} strokeOpacity={0.45} strokeWidth={1.2} fill="none" />
+              </Svg>
+              <DottedBody gender={state.profile.gender} shape={ATHLETIC} color={p.accent} width={120} height={240} spin />
             </View>
+            <Pressable
+              accessibilityLabel="Close"
+              accessibilityRole="button"
+              onPress={() => router.back()}
+              hitSlop={10}
+              style={[styles.back, { borderColor: p.border }]}
+            >
+              <Ionicons name="chevron-back" size={20} color={p.text} />
+            </Pressable>
+            <Txt variant="label" style={styles.wordmark}>
+              {APP_NAME.split('').join(' ')}
+            </Txt>
+            <Txt variant="title" style={styles.headline}>
+              {`${heading[0]}\n${heading[1]}`}
+              <Txt variant="title" color="accent" style={styles.headline}>
+                you
+              </Txt>
+            </Txt>
+            <Txt variant="caption" color="secondary" style={{ marginTop: 6 }}>
+              {sub}
+            </Txt>
+          </View>
 
-            {/* 2. Plans with price anchoring */}
-            <View style={{ gap: Spacing.sm, marginTop: Spacing.xl }}>
-              {(Object.keys(PLANS) as PlanId[]).map((id) => {
-                const pl = PLANS[id];
-                const on = plan === id;
+          <Animated.View entering={FadeIn}>
+            <CompareTable tier={tier} />
+            <View style={styles.priceRow}>
+              {(
+                [
+                  ['free', 'Free', ''],
+                  ['plus', money(yearly ? yearlyPerMonth : PRICES.plusMonthly), '/month'],
+                  ['elite', money(PRICES.eliteMonthly), '/month'],
+                ] as const
+              ).map(([t, big, small]) => {
+                const on = tier === t;
                 return (
                   <Pressable
-                    key={id}
+                    key={t}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: on }}
-                    onPress={() => {
-                      tap();
-                      setPlan(id);
-                    }}
-                    style={[styles.plan, { borderColor: on ? p.accent : p.border, backgroundColor: on ? p.accentDim : p.card }]}>
-                    <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? p.accent : p.textMuted} />
-                    <View style={{ flex: 1 }}>
-                      <Txt variant="label">{pl.label}</Txt>
-                      <Txt variant="caption" color="secondary">
-                        {id === 'yearly' ? `${TRIAL_DAYS}-day free trial · just ${money(pl.price / 12)}/mo` : 'Billed monthly'}
+                    onPress={() => pick(t)}
+                    style={[
+                      styles.priceCell,
+                      {
+                        backgroundColor: on ? p.accent : p.card,
+                        borderColor: on ? p.accent : p.border,
+                      },
+                    ]}
+                  >
+                    <Txt
+                      variant="heading"
+                      style={{
+                        color: on ? p.onAccent : p.text,
+                        fontWeight: '800',
+                      }}
+                    >
+                      {big}
+                    </Txt>
+                    {small ? (
+                      <Txt variant="caption" style={{ color: on ? p.onAccent : p.text }}>
+                        {small}
                       </Txt>
-                    </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Txt variant="heading">{money(pl.price)}</Txt>
-                      <Txt variant="caption" color="secondary">{`per ${pl.period}`}</Txt>
-                    </View>
-                    {id === 'yearly' && (
-                      <View style={[styles.badge, { backgroundColor: p.accent }]}>
-                        <Txt variant="caption" style={{ color: p.onAccent, fontWeight: '800' }}>
-                          {`SAVE ${Math.round((1 - PLANS.yearly.price / (PLANS.monthly.price * 12)) * 100)}%`}
-                        </Txt>
-                      </View>
-                    )}
+                    ) : null}
                   </Pressable>
                 );
               })}
             </View>
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: yearly }}
+              onPress={() => {
+                pick('plus');
+                setYearly((y) => !y);
+              }}
+              style={[
+                styles.yearlyPill,
+                {
+                  borderColor: yearly ? p.accent : p.border,
+                  backgroundColor: p.card,
+                },
+              ]}
+            >
+              <Ionicons name={yearly ? 'checkmark-circle' : 'pricetag-outline'} size={18} color={p.accent} />
+              <View>
+                <Txt variant="caption" style={{ fontWeight: '700' }}>{`Yearly Evolve+ option: ${money(yearlyPerMonth)}/month`}</Txt>
+                <Txt variant="caption" color="secondary">{`billed annually at ${money(PRICES.plusYearly)} (${yearlySave}% off)`}</Txt>
+              </View>
+            </Pressable>
+          </Animated.View>
 
-            {/* 3. Outcomes, not features */}
-            <View style={{ gap: Spacing.sm, marginTop: Spacing.xl }}>
-              {OUTCOMES.map((o) => (
-                <Row key={o} style={{ alignItems: 'flex-start' }}>
-                  <Ionicons name="checkmark-circle" size={20} color={p.accent} />
-                  <Txt variant="body" style={{ flex: 1 }}>{o}</Txt>
-                </Row>
-              ))}
-            </View>
+          {cta}
 
-            {/* 4. What it costs */}
-            <Txt variant="heading" align="center" style={{ marginTop: Spacing.xxl, marginBottom: Spacing.md }}>What it costs</Txt>
-            <Card style={{ padding: 0, overflow: 'hidden' }}>
-              <View style={styles.tRow}>
-                <View style={styles.tLabel} />
-                {COMPARE.cols.map((c, i) => (
-                  <View key={c} style={[styles.tCell, i === 0 && { backgroundColor: p.accentDim }]}>
-                    <Txt variant="caption" color={i === 0 ? 'accent' : 'secondary'} style={{ fontWeight: '700' }}>{c}</Txt>
+          {/* Plan details: the same three tiers as cards */}
+          <Txt variant="heading" style={styles.section}>
+            Find the perfect plan for{' '}
+            <Txt variant="heading" color="accent">
+              you
+            </Txt>
+          </Txt>
+          <Txt variant="caption" color="secondary" style={{ marginBottom: Spacing.lg }}>
+            More features. Bigger results.
+          </Txt>
+          <View style={{ gap: Spacing.lg }}>
+            <TierCard tier="free" on={tier === 'free'} onPress={() => pick('free')} price="Free" />
+            <TierCard
+              tier="plus"
+              on={tier === 'plus'}
+              onPress={() => pick('plus')}
+              badge="MOST POPULAR"
+              price={money(yearly ? yearlyPerMonth : PRICES.plusMonthly)}
+              per="/month"
+              footer={
+                <Pressable
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: yearly }}
+                  onPress={() => {
+                    pick('plus');
+                    setYearly((y) => !y);
+                  }}
+                  style={[styles.yearlyInline, { borderColor: yearly ? p.accent : p.border }]}
+                >
+                  <Ionicons name={yearly ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={yearly ? p.accent : p.textMuted} />
+                  <Txt variant="caption" style={{ flex: 1 }}>
+                    {`Pay yearly: ${money(yearlyPerMonth)}/month, billed ${money(PRICES.plusYearly)} (${yearlySave}% off)`}
+                  </Txt>
+                </Pressable>
+              }
+            />
+            <TierCard tier="elite" on={tier === 'elite'} onPress={() => pick('elite')} price={money(PRICES.eliteMonthly)} per="/month" gold />
+          </View>
+
+          {/* Reviews: real ones only (see src/data/reviews.ts) */}
+          {REVIEWS.length > 0 ? (
+            <>
+              <Txt variant="heading" style={styles.section}>
+                What members say
+              </Txt>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{
+                  gap: Spacing.sm,
+                  paddingRight: Spacing.lg,
+                }}
+              >
+                {REVIEWS.map((r) => (
+                  <View key={r.name + r.quote} style={[styles.review, { backgroundColor: p.card, borderColor: p.border }]}>
+                    <Txt variant="label" style={{ color: p.gold }}>
+                      {'★'.repeat(r.stars)}
+                    </Txt>
+                    <Txt variant="body" style={{ marginTop: 6 }}>{`“${r.quote}”`}</Txt>
+                    <Txt variant="caption" color="secondary" style={{ marginTop: 8 }}>
+                      {r.detail ? `${r.name} · ${r.detail}` : r.name}
+                    </Txt>
                   </View>
                 ))}
-              </View>
-              {COMPARE.rows.map((r) => (
-                <View key={r.label} style={[styles.tRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border }]}>
-                  <View style={styles.tLabel}>
-                    <Txt variant="caption" color="secondary">{r.label}</Txt>
-                  </View>
-                  {r.cells.map((c, i) => (
-                    <View key={i} style={[styles.tCell, i === 0 && { backgroundColor: p.accentDim }]}>
-                      {typeof c === 'string' ? (
-                        <Txt variant="caption" style={{ fontWeight: i === 0 ? '700' : '400' }}>{c}</Txt>
-                      ) : (
-                        <Ionicons name={c ? 'checkmark' : 'close'} size={18} color={c ? p.accent : p.textMuted} />
-                      )}
-                    </View>
-                  ))}
-                </View>
-              ))}
-            </Card>
-            <Txt variant="caption" color="muted" align="center" style={{ marginTop: 6 }}>
-              Coffee and trainer costs are typical estimates.
-            </Txt>
-
-            {/* 5. Social proof: real reviews only */}
-            {REVIEWS.length > 0 && (
-              <>
-                <Txt variant="heading" align="center" style={{ marginTop: Spacing.xxl, marginBottom: Spacing.md }}>What people say</Txt>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.sm }}>
-                  {REVIEWS.map((r) => (
-                    <Card key={r.name} style={{ width: 260 }}>
-                      <Txt variant="label" color="accent">★★★★★</Txt>
-                      <Txt variant="body" style={{ marginTop: 6 }}>{r.quote}</Txt>
-                      <Txt variant="caption" color="secondary" style={{ marginTop: 6 }}>{r.name}</Txt>
-                    </Card>
-                  ))}
-                </ScrollView>
-              </>
-            )}
-
-            {/* 6. Questions */}
-            <Txt variant="heading" align="center" style={{ marginTop: Spacing.xxl, marginBottom: Spacing.md }}>Questions</Txt>
-            <View style={{ gap: Spacing.sm }}>
-              {FAQ.map((f, i) => (
-                <Pressable key={f.q} accessibilityRole="button" onPress={() => setOpen(open === i ? null : i)} style={[styles.faq, { backgroundColor: p.card, borderColor: open === i ? p.accent : p.border }]}>
-                  <Row style={{ justifyContent: 'space-between' }}>
-                    <Txt variant="label" style={{ flex: 1 }}>{f.q}</Txt>
-                    <Ionicons name={open === i ? 'remove' : 'add'} size={18} color={p.textSecondary} />
-                  </Row>
-                  {open === i && <Txt variant="caption" color="secondary" style={{ marginTop: 6 }}>{f.a}</Txt>}
-                </Pressable>
-              ))}
+              </ScrollView>
+            </>
+          ) : __DEV__ ? (
+            <View style={[styles.review, styles.reviewEmpty, { borderColor: p.border }]}>
+              <Txt variant="label" color="secondary">
+                What members say
+              </Txt>
+              <Txt variant="caption" color="muted" style={{ marginTop: 4 }}>
+                Real reviews from your testers go in src/data/reviews.ts and show here. This note only appears in development.
+              </Txt>
             </View>
-          </FadeIn>
+          ) : null}
+
+          {/* Second call to action at the end of the page */}
+          {cta}
         </View>
       </ScrollView>
+    </View>
+  );
+}
 
-      {/* 7 + 8. Reminder promise and a big CTA in thumb reach */}
-      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm, borderTopColor: p.border, backgroundColor: p.background }]}>
-        {hasTrial && (
-          <View style={{ alignItems: 'center', marginBottom: 6 }}>
-            <Row gap={6}>
-              <Ionicons name="checkmark-circle" size={16} color={p.accent} />
-              <Txt variant="label">Cancel before the trial ends and pay nothing.</Txt>
-            </Row>
-            <Row gap={6} style={{ marginTop: 2 }}>
-              <Ionicons name="notifications" size={14} color={p.accent} />
-              <Txt variant="caption" color="secondary">{`We'll remind you 2 days before your free trial ends (${trialEnd}).`}</Txt>
-            </Row>
-          </View>
-        )}
-        <Button title={hasTrial ? 'Try for $0.00' : `Subscribe for ${money(chosen.price)}/${chosen.period}`} onPress={buy} />
-        <Txt variant="caption" color="muted" align="center" style={{ marginTop: 6 }}>
-          {hasTrial
-            ? `Free for ${TRIAL_DAYS} days, then ${money(chosen.price)} per ${chosen.period}. Renews automatically unless cancelled at least 24 hours before the end of the period.`
-            : `${money(chosen.price)} per ${chosen.period}. Renews automatically unless cancelled at least 24 hours before the end of the period.`}
-        </Txt>
-        <Row style={{ justifyContent: 'center', marginTop: 4 }} gap={Spacing.md}>
-          <Pressable accessibilityRole="button" onPress={() => setNotice(true)} hitSlop={8}>
-            <Txt variant="caption" color="secondary" style={styles.link}>Restore Purchases</Txt>
-          </Pressable>
-          <Pressable accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)} hitSlop={8}>
-            <Txt variant="caption" color="secondary" style={styles.link}>Terms</Txt>
-          </Pressable>
-          <Pressable accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)} hitSlop={8}>
-            <Txt variant="caption" color="secondary" style={styles.link}>Privacy</Txt>
-          </Pressable>
-        </Row>
-        {notice && (
-          <Txt variant="caption" color="accent" align="center" style={{ marginTop: 4 }}>
-            Payments aren't switched on in this build yet, so nothing was charged.
+function TierCard({
+  tier,
+  on,
+  onPress,
+  price,
+  per,
+  badge,
+  gold,
+  footer,
+}: {
+  tier: Tier;
+  on: boolean;
+  onPress: () => void;
+  price: string;
+  per?: string;
+  badge?: string;
+  gold?: boolean;
+  footer?: React.ReactNode;
+}) {
+  const p = usePalette();
+  const c = CARDS[tier];
+  const tint = gold ? p.gold : p.accent;
+  const border = on ? tint : gold ? 'rgba(255,196,77,0.45)' : p.border;
+  const multi = c.lines.length > 1;
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={[
+        styles.tier,
+        {
+          borderColor: border,
+          backgroundColor: on && !gold ? 'rgba(255, 79, 178, 0.10)' : p.card,
+          shadowColor: tint,
+          shadowOpacity: on ? 0.7 : 0,
+        },
+      ]}
+    >
+      {badge ? (
+        <View style={[styles.badge, { backgroundColor: p.accent }]}>
+          <Txt variant="caption" style={{ color: p.onAccent, fontWeight: '800', fontSize: 10 }}>
+            {badge}
           </Txt>
-        )}
+        </View>
+      ) : null}
+      <View style={styles.tierRow}>
+        <View style={styles.tierIcon}>
+          <Ionicons name={c.icon} size={tier === 'free' ? 34 : 38} color={tier === 'free' ? p.text : tint} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Txt variant="heading" style={{ color: gold ? p.gold : p.text, fontWeight: '800' }}>
+            {c.title}
+          </Txt>
+          {multi ? (
+            <View style={{ gap: 3, marginTop: 4 }}>
+              {c.lines.map((l) => (
+                <View
+                  key={l}
+                  style={{
+                    flexDirection: 'row',
+                    gap: 6,
+                    alignItems: 'flex-start',
+                  }}
+                >
+                  <Ionicons name="checkmark-circle" size={14} color={tint} style={{ marginTop: 1 }} />
+                  <Txt variant="caption" style={{ flex: 1 }}>
+                    {l}
+                  </Txt>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Txt variant="caption" color="secondary" style={{ marginTop: 2 }}>
+              {c.lines[0]}
+            </Txt>
+          )}
+        </View>
+        <View style={[styles.tierPrice, { borderLeftColor: p.border }]}>
+          <Txt variant="heading" style={{ fontWeight: '800' }}>
+            {price}
+          </Txt>
+          {per ? <Txt variant="caption">{per}</Txt> : null}
+        </View>
       </View>
+      {footer ? <View style={{ marginTop: Spacing.md }}>{footer}</View> : null}
+    </Pressable>
+  );
+}
+
+function CompareTable({ tier }: { tier: Tier }) {
+  const p = usePalette();
+  const col = (i: number) => (i === 1 ? { backgroundColor: 'rgba(255, 79, 178, 0.18)' } : null);
+  const sel = (i: number) => (['free', 'plus', 'elite'] as const)[i] === tier;
+  return (
+    <View style={[styles.table, { borderColor: p.border, backgroundColor: p.card }]}>
+      <View style={[styles.badge, styles.tableBadge, { backgroundColor: p.accent }]}>
+        <Txt variant="caption" style={{ color: p.onAccent, fontWeight: '800', fontSize: 10 }}>
+          BEST VALUE
+        </Txt>
+      </View>
+      <View style={styles.tRow}>
+        <View style={styles.tLabel} />
+        {['FREE', 'EVOLVE+', 'ELITE'].map((h, i) => (
+          <View key={h} style={[styles.tCell, styles.tHead, col(i), sel(i) && { borderBottomColor: p.accent, borderBottomWidth: 2 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+              {i === 2 ? <Ionicons name="trophy" size={12} color={p.gold} /> : null}
+              <Txt variant="caption" style={{ fontWeight: '800', color: i === 2 ? p.gold : p.text }}>
+                {h}
+              </Txt>
+            </View>
+          </View>
+        ))}
+      </View>
+      {ROWS.map((r) => (
+        <View
+          key={r.label}
+          style={[
+            styles.tRow,
+            {
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: p.border,
+            },
+          ]}
+        >
+          <View style={[styles.tLabel, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+            <Ionicons name={r.icon} size={16} color={p.accent} />
+            <Txt variant="caption" style={{ flex: 1, fontSize: 11 }}>
+              {r.label}
+            </Txt>
+          </View>
+          {r.cells.map((c, i) => (
+            <View key={i} style={[styles.tCell, col(i)]}>
+              {typeof c === 'string' ? (
+                <Txt variant="caption" align="center" style={{ fontSize: 11 }}>
+                  {c}
+                </Txt>
+              ) : typeof c === 'boolean' ? (
+                c ? (
+                  <Ionicons name="checkmark" size={18} color={p.accent} />
+                ) : (
+                  <Txt variant="caption" color="muted">
+                    —
+                  </Txt>
+                )
+              ) : (
+                <>
+                  <Ionicons name="checkmark" size={16} color={p.accent} />
+                  <Txt variant="caption" color="secondary" align="center" style={{ fontSize: 10 }}>
+                    {c.note}
+                  </Txt>
+                </>
+              )}
+            </View>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  close: { position: 'absolute', left: Spacing.xl, width: 36, height: 36, borderRadius: 18, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center' },
-  body: { paddingHorizontal: Spacing.xl, marginTop: -Spacing.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  datePill: { alignSelf: 'center', alignItems: 'center', borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.lg, paddingVertical: 6, marginTop: Spacing.md },
-  plan: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, borderWidth: 1.5, borderRadius: Radius.lg, padding: Spacing.lg },
-  badge: { position: 'absolute', top: -10, right: Spacing.lg, borderRadius: Radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
+  page: {
+    paddingHorizontal: Spacing.lg,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+  },
+  hero: {
+    minHeight: 210,
+    justifyContent: 'flex-end',
+    paddingBottom: Spacing.lg,
+  },
+  figure: {
+    position: 'absolute',
+    right: -10,
+    top: -6,
+    width: 190,
+    height: 240,
+    alignItems: 'center',
+  },
+  back: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wordmark: {
+    letterSpacing: 4,
+    fontWeight: '400',
+    marginBottom: Spacing.md,
+    marginTop: 52,
+  },
+  headline: { fontSize: 28, lineHeight: 33, fontWeight: '800' },
+  tier: {
+    borderWidth: 1.5,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  tierRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  tierIcon: { width: 52, alignItems: 'center' },
+  tierPrice: {
+    borderLeftWidth: 1,
+    paddingLeft: Spacing.md,
+    minWidth: 78,
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+  },
+  badge: {
+    position: 'absolute',
+    top: -10,
+    alignSelf: 'center',
+    borderRadius: Radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+    zIndex: 2,
+  },
+  yearlyInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 8,
+  },
+  table: {
+    borderWidth: 1,
+    borderRadius: Radius.lg,
+    overflow: 'visible',
+    marginTop: Spacing.sm,
+  },
+  tableBadge: { left: '45.5%', alignSelf: undefined },
   tRow: { flexDirection: 'row', alignItems: 'stretch' },
-  tLabel: { flex: 1.5, padding: Spacing.sm, justifyContent: 'center' },
-  tCell: { flex: 1, padding: Spacing.sm, alignItems: 'center', justifyContent: 'center' },
-  faq: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.md },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Spacing.xl, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+  tLabel: {
+    flex: 1.45,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 10,
+    justifyContent: 'center',
+  },
+  tCell: {
+    flex: 1,
+    paddingHorizontal: 4,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tHead: { paddingVertical: 12 },
+  priceRow: { flexDirection: 'row', gap: 6, marginTop: Spacing.sm },
+  priceCell: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingVertical: Spacing.md,
+    minHeight: 64,
+  },
+  section: { marginTop: Spacing.xxl, marginBottom: 4, fontWeight: '800' },
+  review: {
+    width: 260,
+    borderWidth: 1,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+  },
+  reviewEmpty: { width: '100%', borderStyle: 'dashed', marginTop: Spacing.xxl },
+  yearlyPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    alignSelf: 'center',
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  links: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
   link: { textDecorationLine: 'underline' },
 });

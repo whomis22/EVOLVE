@@ -66,7 +66,7 @@ export async function scheduleTrialReminder(trialEnds: Date) {
   if (when.getTime() <= Date.now()) return;
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: `Your ${APP_NAME} PLUS trial ends in 2 days`,
+      title: `Your ${APP_NAME} free trial ends in 2 days`,
       body: 'Keep going, or cancel any time in your Apple ID settings before it ends.',
     },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when },
