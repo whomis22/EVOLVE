@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ExerciseThumb } from '@/components/exercise-thumb';
 import { hasVideo } from '@/components/exercise-video';
-import { exercisesFor, MuscleArt, MuscleGrid, MUSCLE_TILES, type MuscleTile } from '@/components/muscle-grid';
+import { MuscleGrid } from '@/components/muscle-grid';
 import {
   Card,
   EmptyState,
@@ -34,12 +34,19 @@ const planMinutes = (plan: DayPlan) =>
   plan.exercises.reduce((s, e) => s + (exerciseById(e.exerciseId)?.minutes ?? 5) * (e.sets / 3), 0);
 
 export default function WorkoutsScreen() {
-  const [tab, setTab] = useState<Tab>('all');
+  const params = useLocalSearchParams<{ tab?: Tab }>();
+  const [tab, setTab] = useState<Tab>(params.tab ?? 'all');
+  useEffect(() => {
+    if (params.tab) setTab(params.tab);
+  }, [params.tab]);
   const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
   const draft = useRoutineDraft();
+  const footer =
+    tab === 'all' && !query.trim() && picked.length ? <PlanBar muscles={picked} /> : draft.ids.length ? <DraftBar count={draft.ids.length} /> : null;
 
   return (
-    <Screen tabs footer={draft.ids.length ? <DraftBar count={draft.ids.length} /> : null}>
+    <Screen tabs footer={footer}>
       <ScreenHeader title="Workouts" />
       <Field icon="search" placeholder="Search for exercises" value={query} onChangeText={setQuery} style={{ marginBottom: Spacing.lg }} returnKeyType="search" />
       {query.trim() ? (
@@ -57,8 +64,8 @@ export default function WorkoutsScreen() {
             ]}
           />
           <FadeIn key={tab}>
-            {tab === 'all' && <MuscleTab />}
-            {tab === 'yours' && <YoursTab onSeeAll={() => setTab('all')} />}
+            {tab === 'all' && <MuscleTab picked={picked} onToggle={(k) => setPicked((x) => (x.includes(k) ? x.filter((y) => y !== k) : [...x, k]))} />}
+            {tab === 'yours' && <YoursTab onSeeAll={() => setTab('all')} onBrowse={() => setTab('exercises')} />}
             {tab === 'programs' && <ProgramsTab />}
             {tab === 'exercises' && <ExercisesTab />}
           </FadeIn>
@@ -68,48 +75,14 @@ export default function WorkoutsScreen() {
   );
 }
 
-function YoursTab({ onSeeAll }: { onSeeAll: () => void }) {
+function YoursTab({ onSeeAll, onBrowse }: { onSeeAll: () => void; onBrowse: () => void }) {
   const { state } = useStore();
   const p = usePalette();
   const days = Object.keys(state.plans).map(Number).sort((a, b) => a - b);
 
   return (
     <View>
-      <SectionTitle title="My Routines" action="Build new" onAction={onSeeAll} />
-      {state.routines.length === 0 ? (
-        <Card>
-          <EmptyState icon="construct-outline" title="No routines yet" body="Tap a muscle in Build, add the exercises you like, and save them as a routine." action="Build a routine" onAction={onSeeAll} />
-        </Card>
-      ) : (
-        <View style={{ gap: Spacing.md }}>
-          {state.routines.map((r) => {
-            const inProgress = state.activeSession?.key === `r:${r.id}`;
-            return (
-              <Card key={r.id} onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })} style={styles.planRow}>
-                <ExerciseThumb muscle={exerciseById(r.exercises[0]?.exerciseId ?? '')?.muscle ?? 'Core'} id={r.exercises[0]?.exerciseId} size={46} rounded={23} />
-                <View style={{ flex: 1 }}>
-                  <Txt variant="heading">{r.name}</Txt>
-                  <Txt variant="caption" color={inProgress ? 'accent' : 'muted'}>
-                    {inProgress ? 'In progress · tap to carry on' : `${r.exercises.length} exercises · ${routineMinutes(r)} min`}
-                  </Txt>
-                </View>
-                <Pressable
-                  accessibilityLabel={`Start ${r.name}`}
-                  hitSlop={8}
-                  onPress={() => {
-                    tap();
-                    router.push({ pathname: '/workout/[day]', params: { day: `r:${r.id}` } });
-                  }}
-                  style={[styles.play, { backgroundColor: p.accent }]}>
-                  <Ionicons name="play" size={16} color={p.onAccent} />
-                </Pressable>
-              </Card>
-            );
-          })}
-        </View>
-      )}
-
-      <SectionTitle title="Your Plan" action="Edit days" onAction={() => router.push('/goals')} />
+      <SectionTitle title="Your Week" action="New week" onAction={onSeeAll} />
       {days.length === 0 ? (
         <Card>
           <EmptyState icon="calendar-outline" title="No training days yet" body="Pick the days you want to train and we'll set up your week." action="Choose days" onAction={() => router.push('/goals')} />
@@ -139,6 +112,40 @@ function YoursTab({ onSeeAll }: { onSeeAll: () => void }) {
                     router.push({ pathname: '/workout/[day]', params: { day: String(d) } });
                   }}
                   style={[styles.play, { backgroundColor: p.accent, opacity: plan.exercises.length ? 1 : 0.4 }]}>
+                  <Ionicons name="play" size={16} color={p.onAccent} />
+                </Pressable>
+              </Card>
+            );
+          })}
+        </View>
+      )}
+
+      <SectionTitle title="My Routines" />
+      {state.routines.length === 0 ? (
+        <Card>
+          <EmptyState icon="construct-outline" title="No routines yet" body="Open any exercise and tap Add to routine to make your own list." action="Browse exercises" onAction={onBrowse} />
+        </Card>
+      ) : (
+        <View style={{ gap: Spacing.md }}>
+          {state.routines.map((r) => {
+            const inProgress = state.activeSession?.key === `r:${r.id}`;
+            return (
+              <Card key={r.id} onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })} style={styles.planRow}>
+                <ExerciseThumb muscle={exerciseById(r.exercises[0]?.exerciseId ?? '')?.muscle ?? 'Core'} id={r.exercises[0]?.exerciseId} size={46} rounded={23} />
+                <View style={{ flex: 1 }}>
+                  <Txt variant="heading">{r.name}</Txt>
+                  <Txt variant="caption" color={inProgress ? 'accent' : 'muted'}>
+                    {inProgress ? 'In progress · tap to carry on' : `${r.exercises.length} exercises · ${routineMinutes(r)} min`}
+                  </Txt>
+                </View>
+                <Pressable
+                  accessibilityLabel={`Start ${r.name}`}
+                  hitSlop={8}
+                  onPress={() => {
+                    tap();
+                    router.push({ pathname: '/workout/[day]', params: { day: `r:${r.id}` } });
+                  }}
+                  style={[styles.play, { backgroundColor: p.accent }]}>
                   <Ionicons name="play" size={16} color={p.onAccent} />
                 </Pressable>
               </Card>
@@ -300,46 +307,37 @@ function ProgramsTab() {
   );
 }
 
-function MuscleTab() {
-  const [tile, setTile] = useState<MuscleTile | null>(null);
-  const p = usePalette();
-  const draft = useRoutineDraft();
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const t of MUSCLE_TILES) c[t.key] = draft.ids.filter((id) => exerciseById(id)?.primary?.some((m) => t.muscles.includes(m))).length;
-    return c;
-  }, [draft.ids]);
-  const list = useMemo(() => (tile ? exercisesFor(tile).map((e) => e.id) : []), [tile]);
-
-  if (!tile) {
-    return (
-      <View>
-        <SectionTitle title="Build your workout" />
-        <Txt variant="label" color="secondary" style={{ marginTop: -Spacing.sm, marginBottom: Spacing.lg }}>
-          Tap a muscle, add the exercises you want, then save them as a routine you can tick off later.
-        </Txt>
-        <MuscleGrid onSelect={setTile} counts={counts} />
-      </View>
-    );
-  }
+function MuscleTab({ picked, onToggle }: { picked: string[]; onToggle: (key: string) => void }) {
   return (
     <View>
-      <Row style={{ marginTop: Spacing.xl, marginBottom: Spacing.md }}>
-        <Pressable onPress={() => setTile(null)} hitSlop={8} accessibilityLabel="Back to muscle groups">
-          <Ionicons name="arrow-back" size={22} color={p.text} />
-        </Pressable>
-        <MuscleArt tile={tile} width={54} height={60} />
-        <View style={{ flex: 1 }}>
-          <Txt variant="title">{tile.label}</Txt>
-          <Txt variant="caption" color="secondary">{`${list.length} exercises · tap + to add`}</Txt>
-        </View>
-      </Row>
-      {list.length === 0 ? (
-        <EmptyState icon="barbell-outline" title="No exercises yet" body={`We're adding more ${tile.label.toLowerCase()} exercises soon.`} />
-      ) : (
-        <PagedList key={tile.key} ids={list} />
-      )}
+      <SectionTitle title="Pick the muscles you want to train" />
+      <Txt variant="label" color="secondary" style={{ marginTop: -Spacing.sm, marginBottom: Spacing.lg }}>
+        Tap as many as you like. We'll build a weekly routine for your training days to get you to your dream body.
+      </Txt>
+      <MuscleGrid onSelect={(t) => onToggle(t.key)} selected={picked} />
     </View>
+  );
+}
+
+function PlanBar({ muscles }: { muscles: string[] }) {
+  const p = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => {
+        tap();
+        router.push({ pathname: '/plan-week', params: { muscles: muscles.join(',') } });
+      }}
+      style={({ pressed }) => [styles.draftBar, { backgroundColor: p.accent, shadowColor: p.accent }, pressed && { opacity: 0.85 }]}>
+      <View style={[styles.draftCount, { backgroundColor: p.onAccent }]}>
+        <Txt variant="label" style={{ color: p.accent, fontWeight: '800' }}>{muscles.length}</Txt>
+      </View>
+      <Txt variant="label" style={{ color: p.onAccent, flex: 1, fontWeight: '700' }}>
+        {muscles.length === 1 ? 'muscle picked' : 'muscles picked'}
+      </Txt>
+      <Txt variant="label" style={{ color: p.onAccent, fontWeight: '700' }}>Build my week</Txt>
+      <Ionicons name="sparkles" size={16} color={p.onAccent} />
+    </Pressable>
   );
 }
 
