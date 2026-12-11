@@ -1,76 +1,125 @@
+import Body, { type Slug } from 'react-native-body-highlighter';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { EXERCISES, type Exercise } from '@/data/exercises';
+import { LIBRARY, type Exercise } from '@/data/exercises';
 import { usePalette } from '@/hooks/use-palette';
-import type { MuscleTag } from '@/lib/body-model';
-import { ATHLETIC } from '@/lib/body';
 import { useStore } from '@/store/store';
-import { DottedBody } from './dotted-body';
 import { Txt, tap } from './ui';
 
+/** Which slice of the body a tile shows, as fractions of the full figure's height. */
+type Crop = { top: number; bottom: number };
+const UPPER: Crop = { top: 0.05, bottom: 0.45 };
+const ARMS: Crop = { top: 0.07, bottom: 0.5 };
+const LEGS: Crop = { top: 0.42, bottom: 0.82 };
+const HIPS: Crop = { top: 0.36, bottom: 0.7 };
+const LOWER_LEGS: Crop = { top: 0.56, bottom: 0.96 };
+
 export type MuscleTile = {
-  tag: Exclude<MuscleTag, 'none'>;
+  key: string;
   label: string;
   view: 'front' | 'back';
-  yRange: [number, number];
-  /** Words matched against an exercise's targeted muscles. */
-  match: string[];
+  crop: Crop;
+  /** Parts of the anatomy drawing to light up. */
+  slugs: Slug[];
+  /** Free Exercise DB muscle names that count as this group. */
+  muscles: string[];
 };
 
-const UPPER: [number, number] = [0.95, 1.76];
-const LEGS: [number, number] = [0.32, 1.12];
-
 export const MUSCLE_TILES: MuscleTile[] = [
-  { tag: 'chest', label: 'Chest', view: 'front', yRange: UPPER, match: ['chest'] },
-  { tag: 'biceps', label: 'Biceps', view: 'front', yRange: UPPER, match: ['biceps'] },
-  { tag: 'triceps', label: 'Triceps', view: 'back', yRange: UPPER, match: ['triceps'] },
-  { tag: 'back', label: 'Back', view: 'back', yRange: UPPER, match: ['lats', 'upper back', 'lower back'] },
-  { tag: 'shoulders', label: 'Shoulders', view: 'front', yRange: UPPER, match: ['delts', 'shoulders'] },
-  { tag: 'abs', label: 'Abs', view: 'front', yRange: [0.8, 1.6], match: ['abs', 'obliques', 'core'] },
-  { tag: 'quads', label: 'Quadriceps', view: 'front', yRange: LEGS, match: ['quads'] },
-  { tag: 'hamstrings', label: 'Hamstrings', view: 'back', yRange: LEGS, match: ['hamstrings'] },
-  { tag: 'glutes', label: 'Glutes', view: 'back', yRange: [0.5, 1.2], match: ['glutes'] },
+  { key: 'chest', label: 'Chest', view: 'front', crop: UPPER, slugs: ['chest'], muscles: ['chest'] },
+  { key: 'biceps', label: 'Biceps', view: 'front', crop: ARMS, slugs: ['biceps'], muscles: ['biceps'] },
+  { key: 'triceps', label: 'Triceps', view: 'back', crop: ARMS, slugs: ['triceps'], muscles: ['triceps'] },
+  { key: 'back', label: 'Back', view: 'back', crop: UPPER, slugs: ['upper-back', 'lower-back', 'trapezius'], muscles: ['lats', 'middle back', 'lower back', 'traps'] },
+  { key: 'shoulders', label: 'Shoulders', view: 'front', crop: UPPER, slugs: ['deltoids'], muscles: ['shoulders'] },
+  { key: 'abs', label: 'Abs', view: 'front', crop: UPPER, slugs: ['abs', 'obliques'], muscles: ['abdominals'] },
+  { key: 'quads', label: 'Quadriceps', view: 'front', crop: LEGS, slugs: ['quadriceps'], muscles: ['quadriceps'] },
+  { key: 'hamstrings', label: 'Hamstrings', view: 'back', crop: LEGS, slugs: ['hamstring'], muscles: ['hamstrings'] },
+  { key: 'glutes', label: 'Glutes', view: 'back', crop: HIPS, slugs: ['gluteal'], muscles: ['glutes', 'abductors'] },
+  { key: 'thighs', label: 'Inner Thighs', view: 'front', crop: LEGS, slugs: ['adductors'], muscles: ['adductors'] },
+  { key: 'calves', label: 'Calves', view: 'back', crop: LOWER_LEGS, slugs: ['calves'], muscles: ['calves'] },
+  { key: 'forearms', label: 'Forearms', view: 'front', crop: ARMS, slugs: ['forearm'], muscles: ['forearms'] },
 ];
 
-export const tileMatches = (tile: MuscleTile, e: Exercise) =>
-  e.targets.some((t) => tile.match.some((m) => t.toLowerCase().includes(m)));
+const LEVEL_ORDER = { Beginner: 0, Intermediate: 1, Advanced: 2 };
 
-/** 3-column grid of full-body cards, each with one muscle group glowing. */
-export function MuscleGrid({ onSelect }: { onSelect: (tile: MuscleTile) => void }) {
+/** Exercises whose main muscle is in this group: ours first, then easiest first. */
+export function exercisesFor(tile: MuscleTile): Exercise[] {
+  return LIBRARY.filter((e) => e.primary?.some((m) => tile.muscles.includes(m))).sort(
+    (a, b) =>
+      Number(a.id.startsWith('db:')) - Number(b.id.startsWith('db:')) ||
+      LEVEL_ORDER[a.difficulty] - LEVEL_ORDER[b.difficulty] ||
+      a.name.localeCompare(b.name),
+  );
+}
+
+const ALL_SLUGS: Slug[] = [
+  'abs', 'adductors', 'ankles', 'biceps', 'calves', 'chest', 'deltoids', 'feet', 'forearm', 'gluteal', 'hamstring',
+  'hands', 'hair', 'head', 'knees', 'lower-back', 'neck', 'obliques', 'quadriceps', 'tibialis', 'trapezius', 'triceps', 'upper-back',
+];
+// Light anatomy chart look on black, like a gym poster.
+const SKIN = '#d9d9de';
+const HEAD = '#b9b9c0';
+const LINES = '#8d8d96';
+
+/** One anatomy drawing cropped to a body region, with the target muscles lit up. */
+export function MuscleArt({ tile, width, height }: { tile: MuscleTile; width: number; height: number }) {
   const p = usePalette();
   const { state } = useStore();
+  const span = tile.crop.bottom - tile.crop.top;
+  // The library draws at 200 x 400 per unit of scale.
+  const fullH = height / span;
+  const scale = fullH / 400;
+  const fullW = 200 * scale;
+  return (
+    <View style={{ width, height, overflow: 'hidden' }}>
+      <View style={{ position: 'absolute', top: -tile.crop.top * fullH, left: (width - fullW) / 2 }}>
+        <Body
+          gender={state.profile.gender}
+          side={tile.view}
+          scale={scale}
+          border="none"
+          defaultFill={SKIN}
+          defaultStroke={LINES}
+          defaultStrokeWidth={1.2}
+          data={ALL_SLUGS.map((slug) => ({
+            slug,
+            styles: {
+              fill: tile.slugs.includes(slug) ? p.accent : slug === 'hair' || slug === 'head' ? HEAD : SKIN,
+              stroke: tile.slugs.includes(slug) ? p.accentDim : LINES,
+              strokeWidth: 1.2,
+            },
+          }))}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** 3-column grid of anatomy tiles, like a gym chart: tap one to see its exercises. */
+export function MuscleGrid({ onSelect, counts }: { onSelect: (tile: MuscleTile) => void; counts?: Record<string, number> }) {
+  const p = usePalette();
   const { width } = useWindowDimensions();
-  const w = (Math.min(width, MaxContentWidth) - Spacing.xl * 2 - Spacing.sm * 2) / 3;
+  const w = (Math.min(width, MaxContentWidth) - Spacing.xl * 2 - Spacing.md * 2) / 3;
   return (
     <View style={styles.grid}>
       {MUSCLE_TILES.map((tile) => (
         <Pressable
-          key={tile.tag}
+          key={tile.key}
           accessibilityRole="button"
           accessibilityLabel={tile.label}
           onPress={() => {
             tap();
             onSelect(tile);
           }}
-          style={({ pressed }) => [styles.card, { width: w, borderColor: p.border }, pressed && { opacity: 0.7 }]}>
-          <DottedBody
-            gender={state.profile.gender}
-            shape={ATHLETIC}
-            color={p.accent}
-            width={w - 8}
-            height={(w - 8) * 1.75}
-            density={1500}
-            highlight={tile.tag}
-            view={tile.view}
-            interactive={false}
-            animated={false}
-            sway={0}
-            floor={false}
-            restColor={`${p.accent}38`}
-          />
-          <Txt variant="label" style={{ marginTop: 6 }}>{tile.label}</Txt>
-          <Txt variant="caption" color="muted">{`${EXERCISES.filter((e) => tileMatches(tile, e)).length} exercises`}</Txt>
+          style={({ pressed }) => [{ width: w, alignItems: 'center' }, pressed && { opacity: 0.7 }]}>
+          <MuscleArt tile={tile} width={w} height={w * 1.1} />
+          <Txt variant="label" align="center" style={{ marginTop: 6 }}>{tile.label}</Txt>
+          {counts?.[tile.key] ? (
+            <View style={[styles.badge, { backgroundColor: p.accent }]}>
+              <Txt variant="caption" style={{ color: p.onAccent, fontWeight: '700' }}>{counts[tile.key]}</Txt>
+            </View>
+          ) : null}
         </Pressable>
       ))}
     </View>
@@ -78,6 +127,6 @@ export function MuscleGrid({ onSelect }: { onSelect: (tile: MuscleTile) => void 
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  card: { alignItems: 'center', borderRadius: 18, borderWidth: 1, backgroundColor: '#111114', paddingTop: 8, paddingBottom: 10 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, rowGap: Spacing.lg },
+  badge: { position: 'absolute', top: 4, right: 4, minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
 });

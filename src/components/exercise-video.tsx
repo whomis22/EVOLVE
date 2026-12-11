@@ -6,7 +6,7 @@ import { Radius } from '@/constants/theme';
 import type { Exercise } from '@/data/exercises';
 import { EXERCISE_VIDEOS } from '@/data/exercise-videos';
 import { usePalette } from '@/hooks/use-palette';
-import { ExerciseThumb } from './exercise-thumb';
+import { ExerciseDemo, ExerciseThumb } from './exercise-thumb';
 import { Txt } from './ui';
 
 function Player({ uri }: { uri: string }) {
@@ -26,6 +26,8 @@ export function ExerciseVideo({ exercise, height = 220 }: { exercise: Exercise; 
     <View style={[styles.wrap, { height, backgroundColor: p.card }]}>
       {uri ? (
         <Player uri={uri} />
+      ) : exercise.dbId ? (
+        <ExerciseDemo id={exercise.id} height={height} />
       ) : (
         <>
           <ExerciseThumb muscle={exercise.muscle} size="100%" rounded={Radius.xl} />

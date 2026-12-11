@@ -1,7 +1,8 @@
 import { Canvas, Fill, ImageShader, Shader, Skia, type SkImage } from '@shopify/react-native-skia';
 import { CameraView, type CameraType } from 'expo-camera';
+import { File } from 'expo-file-system';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 /**
  * Halftone shader: the camera frame is split into a grid, and each cell becomes a
@@ -29,6 +30,33 @@ half4 main(float2 xy) {
 }
 `;
 
+/**
+ * Live dot screen laid over the real camera preview: black everywhere except
+ * round holes on a grid, with a coloured tint. The camera itself shows through
+ * the holes, so the dotted view runs at the camera's full speed.
+ */
+const DOT_SCREEN_SKSL = `
+uniform float cell;
+uniform float3 tint;
+
+half4 main(float2 xy) {
+  float2 center = (floor(xy / cell) + 0.5) * cell;
+  float d = distance(xy, center);
+  float r = cell * 0.36;
+  float hole = smoothstep(r + 0.7, r - 0.7, d);
+  // Outside the holes: solid black. Inside: a light colour wash.
+  half a = half(mix(1.0, 0.28, hole));
+  half3 c = half3(mix(float3(0.0), tint, hole)) * a;
+  return half4(c, a);
+}
+`;
+
+let dotScreen: ReturnType<typeof Skia.RuntimeEffect.Make> = null;
+function getDotScreen() {
+  if (!dotScreen) dotScreen = Skia.RuntimeEffect.Make(DOT_SCREEN_SKSL);
+  return dotScreen!;
+}
+
 let halftone: ReturnType<typeof Skia.RuntimeEffect.Make> = null;
 /** Compiled lazily: on web, CanvasKit only exists after it has loaded. */
 function getHalftone() {
@@ -42,8 +70,11 @@ function hexToRgb(hex: string): [number, number, number] {
 }
 
 export type DottedCameraHandle = {
-  /** Freeze the current dotted frame. Returns false if no frame is available yet. */
-  freeze: () => boolean;
+  /**
+   * Take one photo and freeze it as a dotted frame. Resolves with the photo as a
+   * data URL (kept in memory only, for the body check), or null if it failed.
+   */
+  freeze: () => Promise<string | null>;
   resume: () => void;
 };
 
@@ -59,9 +90,8 @@ type Props = {
 };
 
 /**
- * Live camera shown only as dots. The real camera preview sits underneath and is
- * fully covered; frames are grabbed at low resolution, never saved, and drawn
- * through the halftone shader.
+ * Live camera shown as dots. The real camera preview runs at full speed under a
+ * GPU dot screen; the captured photo is redrawn through the halftone shader.
  */
 export const DottedCamera = forwardRef<DottedCameraHandle, Props>(function DottedCamera(
   { width, height, color, facing, cell = 7, onError, onFirstFrame },
@@ -69,76 +99,44 @@ export const DottedCamera = forwardRef<DottedCameraHandle, Props>(function Dotte
 ) {
   const camera = useRef<CameraView>(null);
   const [frame, setFrame] = useState<SkImage | null>(null);
-  const [ready, setReady] = useState(false);
-  const frozen = useRef(false);
-  const gotFirst = useRef(false);
-  const hasFrame = useRef(false);
-  // The parent passes new callback functions on every render; keep the latest in
-  // refs so the capture loop is started once and never duplicated.
   const onErrorRef = useRef(onError);
   const onFirstFrameRef = useRef(onFirstFrame);
   onErrorRef.current = onError;
   onFirstFrameRef.current = onFirstFrame;
 
   useImperativeHandle(ref, () => ({
-    freeze: () => {
-      if (!hasFrame.current) return false;
-      frozen.current = true;
-      return true;
+    freeze: async () => {
+      try {
+        // One full photo at capture time. It is decoded in memory and never saved.
+        const pic = await camera.current?.takePictureAsync({ quality: 0.5, base64: true, shutterSound: false, scale: 0.5 } as Parameters<CameraView['takePictureAsync']>[0]);
+        // The camera writes a temp file too: delete it now so nothing stays on the phone.
+        if (pic?.uri && Platform.OS !== 'web') {
+          try {
+            new File(pic.uri).delete();
+          } catch {}
+        }
+        const b64 = pic?.base64?.replace(/^data:image\/\w+;base64,/, '');
+        const img = b64 ? Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(b64)) : null;
+        if (!img || !b64) return null;
+        setFrame((prev) => {
+          if (prev && prev !== img) setTimeout(() => prev.dispose(), 400);
+          return img;
+        });
+        return `data:image/jpeg;base64,${b64}`;
+      } catch (e) {
+        onErrorRef.current?.(e instanceof Error ? e.message : String(e));
+        return null;
+      }
     },
     resume: () => {
-      frozen.current = false;
+      setFrame((prev) => {
+        if (prev) setTimeout(() => prev.dispose(), 400);
+        return null;
+      });
     },
   }));
 
-  useEffect(() => {
-    if (!ready) return;
-    let alive = true;
-    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    (async () => {
-      let failures = 0;
-      while (alive) {
-        if (!camera.current || frozen.current) {
-          await sleep(150);
-          continue;
-        }
-        try {
-          // Only one capture is ever in flight: iOS rejects overlapping captures.
-          const pic = await camera.current.takePictureAsync({
-            quality: 0.2,
-            base64: true,
-            shutterSound: false,
-            scale: 0.25,
-          } as Parameters<CameraView['takePictureAsync']>[0]);
-          if (!alive || frozen.current) continue;
-          // Never keep the photo: only the decoded low-res frame is drawn.
-          const b64 = pic?.base64?.replace(/^data:image\/\w+;base64,/, '');
-          const img = b64 ? Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(b64)) : null;
-          if (img) {
-            failures = 0;
-            hasFrame.current = true;
-            setFrame((prev) => {
-              // Free the old frame once the new one has been drawn.
-              if (prev && prev !== img) setTimeout(() => prev.dispose(), 400);
-              return img;
-            });
-            if (!gotFirst.current) {
-              gotFirst.current = true;
-              onFirstFrameRef.current?.();
-            }
-          }
-          await sleep(140);
-        } catch (e) {
-          failures += 1;
-          if (failures === 3) onErrorRef.current?.(e instanceof Error ? e.message : String(e));
-          await sleep(Math.min(2000, 300 * failures));
-        }
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [ready]);
+  useEffect(() => () => frame?.dispose(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mirror = facing === 'front';
 
@@ -149,19 +147,25 @@ export const DottedCamera = forwardRef<DottedCameraHandle, Props>(function Dotte
         style={StyleSheet.absoluteFill}
         facing={facing}
         animateShutter={false}
-        onCameraReady={() => setReady(true)}
-        onMountError={(e) => onError?.(e.message)}
+        onCameraReady={() => onFirstFrameRef.current?.()}
+        onMountError={(e) => onErrorRef.current?.(e.message)}
       />
-      <Canvas style={[StyleSheet.absoluteFill, mirror && { transform: [{ scaleX: -1 }] }]}>
-        <Fill color="#000" />
-        {frame && (
+      {frame ? (
+        <Canvas style={StyleSheet.flatten([StyleSheet.absoluteFill, mirror ? { transform: [{ scaleX: -1 }] } : null])}>
+          <Fill color="#000" />
           <Fill>
             <Shader source={getHalftone()} uniforms={{ cell, tint: hexToRgb(color), gain: 1.5 }}>
               <ImageShader image={frame} fit="cover" rect={{ x: 0, y: 0, width, height }} />
             </Shader>
           </Fill>
-        )}
-      </Canvas>
+        </Canvas>
+      ) : (
+        <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Fill>
+            <Shader source={getDotScreen()} uniforms={{ cell, tint: hexToRgb(color) }} />
+          </Fill>
+        </Canvas>
+      )}
     </View>
   );
 });

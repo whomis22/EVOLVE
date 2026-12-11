@@ -11,7 +11,7 @@ import { usePalette } from '@/hooks/use-palette';
 import { DAY_NAMES } from '@/lib/dates';
 import { useStore } from '@/store/store';
 import { currentWeight, estimateCalories } from '@/store/stats';
-import type { LoggedSet, WorkoutLog } from '@/store/types';
+import type { DayPlan, LoggedSet, WorkoutLog } from '@/store/types';
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -19,17 +19,36 @@ export default function WorkoutSession() {
   const { day } = useLocalSearchParams<{ day: string }>();
   const { state, update } = useStore();
   const p = usePalette();
-  const plan = state.plans[Number(day)];
+  // "r:<id>" is a saved routine; a number is a weekday plan.
+  const routineId = day?.startsWith('r:') ? day.slice(2) : null;
+  const routine = routineId ? state.routines.find((r) => r.id === routineId) : undefined;
+  const plan: DayPlan | undefined = routineId ? (routine ? { name: routine.name, exercises: routine.exercises } : undefined) : state.plans[Number(day)];
 
-  const [sets, setSets] = useState<LoggedSet[][]>(() =>
-    (plan?.exercises ?? []).map((e) => Array.from({ length: e.sets }, () => ({ reps: e.reps, weightKg: e.weightKg, done: false }))),
-  );
+  // Pick up where you left off if this workout was already under way.
+  const resume = state.activeSession?.key === day ? state.activeSession : null;
+  const [sets, setSets] = useState<LoggedSet[][]>(() => {
+    const fresh = (plan?.exercises ?? []).map((e) => Array.from({ length: e.sets }, () => ({ reps: e.reps, weightKg: e.weightKg, done: false })));
+    if (resume && resume.sets.length === fresh.length) return resume.sets;
+    return fresh;
+  });
   const [seconds, setSeconds] = useState(0);
-  const startedAt = useRef(Date.now());
+  const [confirmEarly, setConfirmEarly] = useState(false);
+  const startedAt = useRef(resume?.startedAt ?? Date.now());
+  const finished = useRef(false);
   useEffect(() => {
-    const id = setInterval(() => setSeconds(Math.floor((Date.now() - startedAt.current) / 1000)), 1000);
+    const tick = () => setSeconds(Math.floor((Date.now() - startedAt.current) / 1000));
+    tick();
+    const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, []);
+
+  // Save ticks as you go, so leaving the screen or closing the app keeps them.
+  useEffect(() => {
+    if (!plan || finished.current) return;
+    const any = sets.some((row) => row.some((x) => x.done));
+    if (!any && !resume) return;
+    update((s) => ({ ...s, activeSession: { key: day, startedAt: startedAt.current, sets } }));
+  }, [sets]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!plan) {
     return (
@@ -50,6 +69,7 @@ export default function WorkoutSession() {
     setSets((prev) => prev.map((row, i) => (i === ei ? [...row, { ...(row[row.length - 1] ?? { reps: 10, weightKg: 0 }), done: false }] : row)));
 
   const finish = () => {
+    finished.current = true;
     const durationMin = Math.max(1, Math.round(seconds / 60));
     const log: WorkoutLog = {
       id: `${Date.now()}`,
@@ -61,12 +81,17 @@ export default function WorkoutSession() {
     };
     update((s) => {
       // Remember the weights used so next time starts from them.
+      const remember = (list: DayPlan['exercises']) =>
+        list.map((e, i) => {
+          const last = sets[i]?.filter((x) => x.done).at(-1);
+          return last ? { ...e, weightKg: last.weightKg, reps: last.reps } : e;
+        });
+      const base = { ...s, logs: [...s.logs, log], activeSession: null };
+      if (routineId) {
+        return { ...base, routines: s.routines.map((r) => (r.id === routineId ? { ...r, exercises: remember(r.exercises) } : r)) };
+      }
       const dayPlan = s.plans[Number(day)];
-      const exercises = dayPlan.exercises.map((e, i) => {
-        const last = sets[i]?.filter((x) => x.done).at(-1);
-        return last ? { ...e, weightKg: last.weightKg, reps: last.reps } : e;
-      });
-      return { ...s, logs: [...s.logs, log], plans: { ...s.plans, [Number(day)]: { ...dayPlan, exercises } } };
+      return { ...base, plans: { ...s.plans, [Number(day)]: { ...dayPlan, exercises: remember(dayPlan.exercises) } } };
     });
     router.replace({ pathname: '/complete', params: { id: log.id } });
   };
@@ -87,7 +112,7 @@ export default function WorkoutSession() {
             <FadeIn key={`${pe.exerciseId}-${ei}`} delay={ei * 40}>
               <Card>
                 <Row style={{ marginBottom: Spacing.md }}>
-                  <ExerciseThumb muscle={ex.muscle} size={44} />
+                  <ExerciseThumb muscle={ex.muscle} id={ex.id} size={56} />
                   <View style={{ flex: 1 }}>
                     <Txt variant="heading">{ex.name}</Txt>
                     <Txt variant="caption" color="secondary">{ex.targets.join(', ')}</Txt>
@@ -131,11 +156,41 @@ export default function WorkoutSession() {
         })}
       </View>
 
-      <Button title="Finish Workout" icon="checkmark-circle" onPress={finish} disabled={done === 0} style={{ marginTop: Spacing.xxl }} />
-      {done === 0 && (
-        <Txt variant="caption" color="muted" align="center" style={{ marginTop: Spacing.sm }}>
-          Tick at least one set to finish.
-        </Txt>
+      {done === total ? (
+        <Button title="Finish Workout" icon="checkmark-circle" onPress={finish} style={{ marginTop: Spacing.xxl }} />
+      ) : confirmEarly ? (
+        <Card style={{ marginTop: Spacing.xxl, gap: Spacing.sm }}>
+          <Txt variant="heading">{`Finish with ${total - done} ${total - done === 1 ? 'set' : 'sets'} left?`}</Txt>
+          <Txt variant="caption" color="secondary">We'll save the {done} sets you ticked. Or keep going and finish them all.</Txt>
+          <Row style={{ marginTop: Spacing.sm }}>
+            <Button title="Keep going" size="md" onPress={() => setConfirmEarly(false)} style={{ flex: 1 }} />
+            <Button title="Finish early" size="md" variant="outline" onPress={finish} style={{ flex: 1 }} />
+          </Row>
+        </Card>
+      ) : (
+        <>
+          <Txt variant="label" color="secondary" align="center" style={{ marginTop: Spacing.xxl }}>
+            {`Tick every set to finish · ${total - done} to go`}
+          </Txt>
+          <Button
+            title="End workout early"
+            variant="ghost"
+            disabled={done === 0}
+            onPress={() => setConfirmEarly(true)}
+            style={{ marginTop: Spacing.sm }}
+          />
+          {!resume && done === 0 ? null : (
+            <Button
+              title="Discard this workout"
+              variant="ghost"
+              onPress={() => {
+                finished.current = true;
+                update((s) => ({ ...s, activeSession: null }));
+                router.back();
+              }}
+            />
+          )}
+        </>
       )}
     </Screen>
   );

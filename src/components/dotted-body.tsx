@@ -53,6 +53,8 @@ type Props = {
   yRange?: [number, number];
   animated?: boolean;
   restColor?: string;
+  /** Turn slowly round and round, like a turntable. */
+  spin?: boolean;
   style?: ViewStyle;
 };
 
@@ -62,7 +64,7 @@ function isBlue(hex: string) {
 }
 
 /** The glowing figure, drawn from the owner's artwork in pink or blue. */
-export function DottedBody({ color, width, height, highlight, animated = true, style }: Props) {
+export function DottedBody({ color, width, height, highlight, animated = true, spin = false, style }: Props) {
   const source = isBlue(color) ? FIGURES.blue : FIGURES.pink;
   // Cover the frame, keeping the figure centred.
   const s = Math.max(width / IMG_W, height / IMG_H);
@@ -78,7 +80,16 @@ export function DottedBody({ color, width, height, highlight, animated = true, s
     if (!animated) return;
     pulse.value = withRepeat(withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.sin) }), -1, true);
   }, [animated, pulse]);
-  const glow = useAnimatedStyle(() => ({ opacity: 0.88 + pulse.value * 0.12 }));
+  const turn = useSharedValue(0);
+  useEffect(() => {
+    if (!spin) return;
+    turn.value = 0;
+    turn.value = withRepeat(withTiming(360, { duration: 12000, easing: Easing.linear }), -1, false);
+  }, [spin, turn]);
+  const glow = useAnimatedStyle(() => ({
+    opacity: 0.88 + pulse.value * 0.12,
+    transform: spin ? [{ perspective: 900 }, { rotateY: `${turn.value}deg` }] : [],
+  }));
 
   return (
     <View style={[styles.wrap, { width, height }, style]}>

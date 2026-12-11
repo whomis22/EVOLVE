@@ -43,6 +43,9 @@ export const DEFAULT_STATE: AppState = {
     onboarded: false,
   },
   plans: examplePlans([0, 2, 4]),
+  routines: [],
+  routineDraft: [],
+  activeSession: null,
   logs: [],
   health: {
     weights: [],
