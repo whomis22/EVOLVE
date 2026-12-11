@@ -1,3 +1,4 @@
+import { deleteScanFigure } from '@/lib/scan-figure';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createContext,
@@ -94,6 +95,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const reset = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     await AsyncStorage.removeItem(STORAGE_KEY);
+    deleteScanFigure();
     setState(DEFAULT_STATE);
   }, []);
 

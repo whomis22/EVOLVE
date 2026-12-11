@@ -40,7 +40,7 @@ export default function DreamBody() {
         style={{ marginBottom: Spacing.lg }}
       />
       {dream !== '' && !ok ? <Txt variant="caption" color="danger">Enter a weight between 30 and 300 kg.</Txt> : null}
-      <BodyAdjuster gender={profile.gender} shape={shape} onChange={(s) => update((st) => ({ ...st, profile: { ...st.profile, dreamShape: s } }))} />
+      <BodyAdjuster kind="dream" gender={profile.gender} shape={shape} onChange={(s) => update((st) => ({ ...st, profile: { ...st.profile, dreamShape: s } }))} />
     </OnboardingShell>
   );
 }

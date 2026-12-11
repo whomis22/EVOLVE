@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Logo } from '@/components/brand';
-import { DottedBody } from '@/components/dotted-body';
+import { YourBody } from '@/components/your-body';
 import { Button, Card, FadeIn, Row, Screen, Txt } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePalette } from '@/hooks/use-palette';
@@ -63,11 +63,11 @@ export default function HomeScreen() {
           </View>
         </Row>
         <Row gap={0} style={{ alignItems: 'center', marginTop: Spacing.sm }}>
-          <DottedBody gender={profile.gender} shape={current} color={p.accent} width={figW} height={figH} density={3400} />
+          <YourBody kind="current" shape={current} width={figW} height={figH} />
           <View style={styles.arrow}>
             <Ionicons name="arrow-forward" size={22} color={p.accent} />
           </View>
-          <DottedBody gender={profile.gender} shape={dream} color={p.accent} width={figW} height={figH} density={3400} sway={0.15} />
+          <YourBody kind="dream" shape={dream} width={figW} height={figH} />
         </Row>
         <Row style={{ justifyContent: 'center', marginTop: Spacing.xs }}>
           <Pressable onPress={() => router.push('/scan')} hitSlop={8}>
