@@ -29,6 +29,8 @@ export type Exercise = {
   /** Muscles in Free Exercise DB words (e.g. "quadriceps", "lats"). */
   primary?: string[];
   secondary?: string[];
+  /** Free Exercise DB category: strength, stretching, cardio, plyometrics, powerlifting. */
+  category?: string;
 };
 
 export const MUSCLE_GROUPS: MuscleGroup[] = [
@@ -574,6 +576,7 @@ export const LIBRARY: Exercise[] = [
         targets: [...primary, ...secondary].slice(0, 3).map(cap),
         primary,
         secondary,
+        category,
         difficulty: LEVELS[level],
         equipment: cap(equipment),
         minutes: stretch ? 3 : cardio ? 6 : 6,

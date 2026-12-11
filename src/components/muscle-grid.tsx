@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Body, { type Slug } from 'react-native-body-highlighter';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -97,7 +98,7 @@ export function MuscleArt({ tile, width, height }: { tile: MuscleTile; width: nu
 }
 
 /** 3-column grid of anatomy tiles, like a gym chart: tap one to see its exercises. */
-export function MuscleGrid({ onSelect, counts }: { onSelect: (tile: MuscleTile) => void; counts?: Record<string, number> }) {
+export function MuscleGrid({ onSelect, counts, selected }: { onSelect: (tile: MuscleTile) => void; counts?: Record<string, number>; selected?: string[] }) {
   const p = usePalette();
   const { width } = useWindowDimensions();
   const w = (Math.min(width, MaxContentWidth) - Spacing.xl * 2 - Spacing.md * 2) / 3;
@@ -108,13 +109,21 @@ export function MuscleGrid({ onSelect, counts }: { onSelect: (tile: MuscleTile) 
           key={tile.key}
           accessibilityRole="button"
           accessibilityLabel={tile.label}
+          accessibilityState={{ selected: !!selected?.includes(tile.key) }}
           onPress={() => {
             tap();
             onSelect(tile);
           }}
           style={({ pressed }) => [{ width: w, alignItems: 'center' }, pressed && { opacity: 0.7 }]}>
-          <MuscleArt tile={tile} width={w} height={w * 1.1} />
-          <Txt variant="label" align="center" style={{ marginTop: 6 }}>{tile.label}</Txt>
+          <View style={[styles.artWrap, selected?.includes(tile.key) && { borderColor: p.accent, backgroundColor: p.accentDim }]}>
+            <MuscleArt tile={tile} width={w - 4} height={(w - 4) * 1.1} />
+          </View>
+          <Txt variant="label" align="center" color={selected?.includes(tile.key) ? 'accent' : 'primary'} style={{ marginTop: 6 }}>{tile.label}</Txt>
+          {selected?.includes(tile.key) ? (
+            <View style={[styles.badge, { backgroundColor: p.accent }]}>
+              <Ionicons name="checkmark" size={14} color={p.onAccent} />
+            </View>
+          ) : null}
           {counts?.[tile.key] ? (
             <View style={[styles.badge, { backgroundColor: p.accent }]}>
               <Txt variant="caption" style={{ color: p.onAccent, fontWeight: '700' }}>{counts[tile.key]}</Txt>
@@ -128,5 +137,6 @@ export function MuscleGrid({ onSelect, counts }: { onSelect: (tile: MuscleTile) 
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, rowGap: Spacing.lg },
+  artWrap: { borderRadius: 14, borderWidth: 2, borderColor: 'transparent', overflow: 'hidden' },
   badge: { position: 'absolute', top: 4, right: 4, minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
 });

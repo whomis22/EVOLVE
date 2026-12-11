@@ -27,6 +27,8 @@ export type Profile = {
   avatarUri: string | null;
   /** True once the body scan has been done at least once. */
   scanned: boolean;
+  /** The person's own outline from their scan, drawn as glowing particles (no photo). */
+  scanFigure?: string | null;
   onboarded: boolean;
 };
 

@@ -13,6 +13,7 @@ import { Button, IconButton, LoadingState, Row, Txt, tap } from '@/components/ui
 import { Radius, Spacing } from '@/constants/theme';
 import { usePalette } from '@/hooks/use-palette';
 import type { BodyCheck } from '@/lib/pose';
+import { saveScanFigure } from '@/lib/scan-figure';
 import { useStore } from '@/store/store';
 
 export default function ScanScreen() {
@@ -34,7 +35,12 @@ export default function ScanScreen() {
   const cam = useRef<DottedCameraHandle>(null);
 
   const goNext = () => {
-    update((s) => ({ ...s, profile: { ...s.profile, scanned: true } }));
+    const fig = check && check !== 'checking' && check.status === 'ok' ? check.figure : null;
+    let scanFigure: string | null = null;
+    try {
+      scanFigure = fig ? saveScanFigure(fig) : null;
+    } catch {}
+    update((s) => ({ ...s, profile: { ...s.profile, scanned: true, scanFigure: scanFigure ?? s.profile.scanFigure ?? null } }));
     if (next) router.replace(next as never);
     else if (state.profile.onboarded) router.back();
     else router.replace('/onboarding/current-body');
@@ -53,7 +59,7 @@ export default function ScanScreen() {
         if (!photo) return;
         setCaptured(true);
         setCheck('checking');
-        const result = (await detector.current?.check(photo)) ?? { status: 'error' as const, message: 'Body check unavailable.' };
+        const result = (await detector.current?.check(photo, p.accent)) ?? { status: 'error' as const, message: 'Body check unavailable.' };
         setCheck(result);
         if (Platform.OS !== 'web') {
           Haptics.notificationAsync(result.status === 'ok' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});

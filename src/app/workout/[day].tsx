@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ExerciseThumb } from '@/components/exercise-thumb';
-import { Button, Card, EmptyState, FadeIn, ProgressBar, Row, Screen, ScreenHeader, Stepper, Txt, tap } from '@/components/ui';
+import { Button, Card, EmptyState, FadeIn, ProgressBar, Row, Screen, ScreenHeader, Txt, tap } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { exerciseById } from '@/data/exercises';
 import { usePalette } from '@/hooks/use-palette';
@@ -59,14 +59,9 @@ export default function WorkoutSession() {
     );
   }
 
-  const total = sets.flat().length;
   const done = sets.flat().filter((s) => s.done).length;
-
-  const setField = (ei: number, si: number, patch: Partial<LoggedSet>) =>
-    setSets((prev) => prev.map((row, i) => (i === ei ? row.map((s, j) => (j === si ? { ...s, ...patch } : s)) : row)));
-
-  const addSet = (ei: number) =>
-    setSets((prev) => prev.map((row, i) => (i === ei ? [...row, { ...(row[row.length - 1] ?? { reps: 10, weightKg: 0 }), done: false }] : row)));
+  const exTotal = sets.length;
+  const exDone = sets.filter((row) => row.length > 0 && row.every((x) => x.done)).length;
 
   const finish = () => {
     finished.current = true;
@@ -99,56 +94,42 @@ export default function WorkoutSession() {
   return (
     <Screen>
       <ScreenHeader title={plan.name} subtitle={DAY_NAMES[Number(day)]} back right={<Txt variant="heading" color="accent">{fmt(seconds)}</Txt>} />
-      <ProgressBar value={total ? done / total : 0} />
+      <ProgressBar value={exTotal ? exDone / exTotal : 0} />
       <Txt variant="caption" color="secondary" style={{ marginTop: 6, marginBottom: Spacing.lg }}>
-        {done} of {total} sets done
+        {`${exDone} of ${exTotal} exercises done · tap a picture to see how`}
       </Txt>
 
       <View style={{ gap: Spacing.md }}>
         {plan.exercises.map((pe, ei) => {
           const ex = exerciseById(pe.exerciseId);
           if (!ex) return null;
+          const checked = !!sets[ei]?.length && sets[ei].every((x) => x.done);
+          const secs = ex.muscle === 'Cardio' || ex.id === 'plank' || ex.id === 'jump-rope';
           return (
             <FadeIn key={`${pe.exerciseId}-${ei}`} delay={ei * 40}>
-              <Card>
-                <Row style={{ marginBottom: Spacing.md }}>
-                  <ExerciseThumb muscle={ex.muscle} id={ex.id} size={56} />
+              <Card style={[styles.item, checked && { borderColor: p.accent, opacity: 0.75 }]}>
+                <Pressable
+                  accessibilityLabel={`How to do ${ex.name}`}
+                  onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: ex.id } })}
+                  style={styles.itemBody}>
+                  <ExerciseThumb muscle={ex.muscle} id={ex.id} size={64} />
                   <View style={{ flex: 1 }}>
-                    <Txt variant="heading">{ex.name}</Txt>
-                    <Txt variant="caption" color="secondary">{ex.targets.join(', ')}</Txt>
+                    <Txt variant="heading" numberOfLines={2} style={checked ? { textDecorationLine: 'line-through' } : undefined}>{ex.name}</Txt>
+                    <Txt variant="label" color="accent">{`${pe.sets} sets × ${pe.reps} ${secs ? 'secs' : 'reps'}`}</Txt>
+                    <Txt variant="caption" color="secondary" numberOfLines={1}>{ex.targets.join(', ')}</Txt>
                   </View>
-                  <Pressable hitSlop={8} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: ex.id } })}>
-                    <Ionicons name="information-circle-outline" size={22} color={p.textSecondary} />
-                  </Pressable>
-                </Row>
-                <Row style={styles.headRow}>
-                  <Txt variant="caption" color="muted" style={{ width: 34 }}>SET</Txt>
-                  <Txt variant="caption" color="muted" style={{ flex: 1, textAlign: 'center' }}>{ex.muscle === 'Cardio' || ex.id === 'plank' ? 'SECS' : 'REPS'}</Txt>
-                  <Txt variant="caption" color="muted" style={{ flex: 1, textAlign: 'center' }}>KG</Txt>
-                  <View style={{ width: 34 }} />
-                </Row>
-                {sets[ei]?.map((s, si) => (
-                  <Row key={si} style={[styles.setRow, { opacity: s.done ? 0.6 : 1 }]}>
-                    <Txt variant="label" color="secondary" style={{ width: 34 }}>{si + 1}</Txt>
-                    <View style={styles.cell}>
-                      <Stepper compact value={s.reps} min={1} max={300} onChange={(v) => setField(ei, si, { reps: v })} />
-                    </View>
-                    <View style={styles.cell}>
-                      <Stepper compact value={s.weightKg} step={2.5} min={0} max={500} onChange={(v) => setField(ei, si, { weightKg: v })} />
-                    </View>
-                    <Pressable
-                      accessibilityLabel={`Mark set ${si + 1} done`}
-                      onPress={() => {
-                        tap();
-                        setField(ei, si, { done: !s.done });
-                      }}
-                      style={[styles.check, { borderColor: p.accent, backgroundColor: s.done ? p.accent : 'transparent' }]}>
-                      {s.done && <Ionicons name="checkmark" size={16} color={p.onAccent} />}
-                    </Pressable>
-                  </Row>
-                ))}
-                <Pressable onPress={() => addSet(ei)} style={{ alignSelf: 'center', marginTop: Spacing.sm }} hitSlop={8}>
-                  <Txt variant="label" color="accent">+ Add set</Txt>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked }}
+                  accessibilityLabel={`Mark ${ex.name} done`}
+                  hitSlop={10}
+                  onPress={() => {
+                    tap();
+                    setSets((prev) => prev.map((row, i) => (i === ei ? row.map((x) => ({ ...x, done: !checked })) : row)));
+                  }}
+                  style={[styles.check, { borderColor: p.accent, backgroundColor: checked ? p.accent : 'transparent' }]}>
+                  {checked && <Ionicons name="checkmark" size={22} color={p.onAccent} />}
                 </Pressable>
               </Card>
             </FadeIn>
@@ -156,12 +137,12 @@ export default function WorkoutSession() {
         })}
       </View>
 
-      {done === total ? (
+      {exDone === exTotal ? (
         <Button title="Finish Workout" icon="checkmark-circle" onPress={finish} style={{ marginTop: Spacing.xxl }} />
       ) : confirmEarly ? (
         <Card style={{ marginTop: Spacing.xxl, gap: Spacing.sm }}>
-          <Txt variant="heading">{`Finish with ${total - done} ${total - done === 1 ? 'set' : 'sets'} left?`}</Txt>
-          <Txt variant="caption" color="secondary">We'll save the {done} sets you ticked. Or keep going and finish them all.</Txt>
+          <Txt variant="heading">{`Finish with ${exTotal - exDone} ${exTotal - exDone === 1 ? 'exercise' : 'exercises'} left?`}</Txt>
+          <Txt variant="caption" color="secondary">{`We'll save the ${exDone} you ticked. Or keep going and finish them all.`}</Txt>
           <Row style={{ marginTop: Spacing.sm }}>
             <Button title="Keep going" size="md" onPress={() => setConfirmEarly(false)} style={{ flex: 1 }} />
             <Button title="Finish early" size="md" variant="outline" onPress={finish} style={{ flex: 1 }} />
@@ -170,12 +151,12 @@ export default function WorkoutSession() {
       ) : (
         <>
           <Txt variant="label" color="secondary" align="center" style={{ marginTop: Spacing.xxl }}>
-            {`Tick every set to finish · ${total - done} to go`}
+            {`Tick every exercise to finish · ${exTotal - exDone} to go`}
           </Txt>
           <Button
             title="End workout early"
             variant="ghost"
-            disabled={done === 0}
+            disabled={exDone === 0}
             onPress={() => setConfirmEarly(true)}
             style={{ marginTop: Spacing.sm }}
           />
@@ -197,8 +178,7 @@ export default function WorkoutSession() {
 }
 
 const styles = StyleSheet.create({
-  headRow: { marginBottom: 4 },
-  setRow: { paddingVertical: 6 },
-  cell: { flex: 1, alignItems: 'center' },
-  check: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginLeft: 4 },
+  check: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginLeft: 4 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md },
+  itemBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
 });
