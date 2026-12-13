@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { DottedPulse } from '@/components/dotted-pulse';
 import { ExerciseVideo } from '@/components/exercise-video';
 import { Button, Card, EmptyState, FadeIn, Row, Screen, ScreenHeader, SectionTitle, Txt, tap } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -78,6 +79,8 @@ export default function ExerciseDetail() {
             <Tag key={t} text={t} accent />
           ))}
         </Row>
+
+        <DottedPulse height={240} style={{ marginTop: Spacing.xl }} />
 
         <SectionTitle title="How to do it" />
         <Card style={{ gap: Spacing.md }}>
