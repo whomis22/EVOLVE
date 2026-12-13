@@ -50,6 +50,7 @@ function RootNavigator() {
           <Stack.Screen name="workout/[day]" options={{ gestureEnabled: false }} />
           <Stack.Screen name="complete" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="exercise/[id]" />
+          <Stack.Screen name="workout-detail/[key]" />
           <Stack.Screen name="program/[id]" />
           <Stack.Screen name="plan/[day]" />
           <Stack.Screen name="subscription" options={{ presentation: 'modal' }} />

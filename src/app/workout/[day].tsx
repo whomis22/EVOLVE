@@ -1,14 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ExerciseThumb } from '@/components/exercise-thumb';
 import { Button, Card, EmptyState, FadeIn, ProgressBar, Row, Screen, ScreenHeader, Txt, tap } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { exerciseById } from '@/data/exercises';
+import { templateById } from '@/data/programs';
 import { usePalette } from '@/hooks/use-palette';
 import { DAY_NAMES } from '@/lib/dates';
+import { toPlanExercise } from '@/lib/routines';
+import { warmupFor } from '@/lib/workout-detail';
 import { useStore } from '@/store/store';
 import { currentWeight, estimateCalories } from '@/store/stats';
 import type { DayPlan, LoggedSet, WorkoutLog } from '@/store/types';
@@ -16,13 +19,27 @@ import type { DayPlan, LoggedSet, WorkoutLog } from '@/store/types';
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 export default function WorkoutSession() {
-  const { day } = useLocalSearchParams<{ day: string }>();
+  const { day, ids } = useLocalSearchParams<{ day: string; ids?: string }>();
   const { state, update } = useStore();
   const p = usePalette();
   // "r:<id>" is a saved routine; a number is a weekday plan.
   const routineId = day?.startsWith('r:') ? day.slice(2) : null;
   const routine = routineId ? state.routines.find((r) => r.id === routineId) : undefined;
-  const plan: DayPlan | undefined = routineId ? (routine ? { name: routine.name, exercises: routine.exercises } : undefined) : state.plans[Number(day)];
+  // "w:<id>" is an Explore workout, optionally with a refreshed exercise list.
+  const template = day?.startsWith('w:') ? templateById(day.slice(2)) : undefined;
+  const templatePlan = useMemo<DayPlan | undefined>(
+    () => (template ? { name: template.name, exercises: (ids ? ids.split(',').filter((x) => exerciseById(x)) : template.exerciseIds).map(toPlanExercise) } : undefined),
+    [template, ids],
+  );
+  const plan: DayPlan | undefined = template
+    ? templatePlan
+    : routineId
+      ? routine
+        ? { name: routine.name, exercises: routine.exercises }
+        : undefined
+      : state.plans[Number(day)];
+  const warmup = useMemo(() => warmupFor(plan?.exercises ?? []), [plan?.exercises]);
+  const [warmDone, setWarmDone] = useState<string[]>([]);
 
   // Pick up where you left off if this workout was already under way.
   const resume = state.activeSession?.key === day ? state.activeSession : null;
@@ -82,6 +99,7 @@ export default function WorkoutSession() {
           return last ? { ...e, weightKg: last.weightKg, reps: last.reps } : e;
         });
       const base = { ...s, logs: [...s.logs, log], activeSession: null };
+      if (template) return base;
       if (routineId) {
         return { ...base, routines: s.routines.map((r) => (r.id === routineId ? { ...r, exercises: remember(r.exercises) } : r)) };
       }
@@ -93,11 +111,43 @@ export default function WorkoutSession() {
 
   return (
     <Screen>
-      <ScreenHeader title={plan.name} subtitle={DAY_NAMES[Number(day)]} back right={<Txt variant="heading" color="accent">{fmt(seconds)}</Txt>} />
+      <ScreenHeader title={plan.name} subtitle={template ? 'Explore workout' : routineId ? 'My routine' : DAY_NAMES[Number(day)]} back right={<Txt variant="heading" color="accent">{fmt(seconds)}</Txt>} />
       <ProgressBar value={exTotal ? exDone / exTotal : 0} />
       <Txt variant="caption" color="secondary" style={{ marginTop: 6, marginBottom: Spacing.lg }}>
         {`${exDone} of ${exTotal} exercises done · tap a picture to see how`}
       </Txt>
+
+      {warmup.length > 0 && (
+        <View style={{ gap: Spacing.sm, marginBottom: Spacing.lg }}>
+          <Txt variant="label" color="secondary">Warm up · optional</Txt>
+          {warmup.map((ex) => {
+            const on = warmDone.includes(ex.id);
+            return (
+              <Card key={ex.id} style={[styles.item, on && { borderColor: p.accent, opacity: 0.75 }]}>
+                <Pressable accessibilityLabel={`How to do ${ex.name}`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: ex.id } })} style={styles.itemBody}>
+                  <ExerciseThumb muscle={ex.muscle} id={ex.id} size={48} />
+                  <View style={{ flex: 1 }}>
+                    <Txt variant="label" numberOfLines={2} style={on ? { textDecorationLine: 'line-through' } : undefined}>{ex.name}</Txt>
+                    <Txt variant="caption" color="secondary">{`${ex.defaultReps}s each side`}</Txt>
+                  </View>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`Mark ${ex.name} done`}
+                  hitSlop={10}
+                  onPress={() => {
+                    tap();
+                    setWarmDone((w) => (on ? w.filter((x) => x !== ex.id) : [...w, ex.id]));
+                  }}
+                  style={[styles.check, { width: 32, height: 32, borderColor: p.accent, backgroundColor: on ? p.accent : 'transparent' }]}>
+                  {on && <Ionicons name="checkmark" size={18} color={p.onAccent} />}
+                </Pressable>
+              </Card>
+            );
+          })}
+        </View>
+      )}
 
       <View style={{ gap: Spacing.md }}>
         {plan.exercises.map((pe, ei) => {
