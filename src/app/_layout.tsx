@@ -1,10 +1,11 @@
 import { DarkTheme, router, Stack, ThemeProvider, useGlobalSearchParams, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { ChromeSplash } from '@/components/chrome-splash';
 import { ErrorState, LoadingState } from '@/components/ui';
 import { usePalette } from '@/hooks/use-palette';
 import { useReminderSync } from '@/lib/reminders';
@@ -13,6 +14,19 @@ import { StoreProvider, useStore } from '@/store/store';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
+  const { status } = useStore();
+  const p = usePalette();
+  // The chrome wordmark plays once per cold launch, over the app while it loads.
+  const [showSplash, setShowSplash] = useState(true);
+  return (
+    <>
+      <AppNavigator />
+      {showSplash && <ChromeSplash accent={p.accent} ready={status !== 'loading'} onDone={() => setShowSplash(false)} />}
+    </>
+  );
+}
+
+function AppNavigator() {
   const { state, status, error, retry } = useStore();
   useReminderSync();
   const p = usePalette();
