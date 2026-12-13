@@ -101,7 +101,7 @@ export default function ProgramDetail() {
           {prog.rotation.map((wid, i) => {
             const w = templateById(wid)!;
             return (
-              <Card key={`${wid}-${i}`} onPress={() => router.push({ pathname: '/program/[id]', params: { id: `w:${wid}` } })} style={styles.row}>
+              <Card key={`${wid}-${i}`} onPress={() => router.push({ pathname: '/workout-detail/[key]', params: { key: `w:${wid}` } })} style={styles.row}>
                 <View style={[styles.idx, { backgroundColor: p.accentDim }]}>
                   <Txt variant="label" color="accent">{i + 1}</Txt>
                 </View>

@@ -92,7 +92,7 @@ function YoursTab({ onSeeAll, onBrowse }: { onSeeAll: () => void; onBrowse: () =
           {days.map((d) => {
             const plan = state.plans[d];
             return (
-              <Card key={d} onPress={() => router.push({ pathname: '/plan/[day]', params: { day: String(d) } })} style={styles.planRow}>
+              <Card key={d} onPress={() => router.push({ pathname: '/workout-detail/[key]', params: { key: String(d) } })} style={styles.planRow}>
                 <View style={[styles.planIcon, { backgroundColor: p.accentDim }]}>
                   <Ionicons name="barbell" size={22} color={p.accent} />
                 </View>
@@ -130,7 +130,7 @@ function YoursTab({ onSeeAll, onBrowse }: { onSeeAll: () => void; onBrowse: () =
           {state.routines.map((r) => {
             const inProgress = state.activeSession?.key === `r:${r.id}`;
             return (
-              <Card key={r.id} onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })} style={styles.planRow}>
+              <Card key={r.id} onPress={() => router.push({ pathname: '/workout-detail/[key]', params: { key: `r:${r.id}` } })} style={styles.planRow}>
                 <ExerciseThumb muscle={exerciseById(r.exercises[0]?.exerciseId ?? '')?.muscle ?? 'Core'} id={r.exercises[0]?.exerciseId} size={46} rounded={23} />
                 <View style={{ flex: 1 }}>
                   <Txt variant="heading">{r.name}</Txt>
@@ -160,7 +160,7 @@ function YoursTab({ onSeeAll, onBrowse }: { onSeeAll: () => void; onBrowse: () =
           const first = exerciseById(w.exerciseIds[0])!;
           const mins = w.exerciseIds.reduce((s, id) => s + (exerciseById(id)?.minutes ?? 5), 0);
           return (
-            <Pressable key={w.id} onPress={() => router.push({ pathname: '/program/[id]', params: { id: `w:${w.id}` } })} style={styles.exploreCard}>
+            <Pressable key={w.id} onPress={() => router.push({ pathname: '/workout-detail/[key]', params: { key: `w:${w.id}` } })} style={styles.exploreCard}>
               <ExerciseThumb muscle={first.muscle} id={first.id} size="100%" rounded={Radius.lg} />
               <View style={styles.exploreLabel}>
                 <Txt variant="label">{w.name}</Txt>
